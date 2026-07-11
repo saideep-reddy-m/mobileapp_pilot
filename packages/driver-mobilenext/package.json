@@ -1,0 +1,44 @@
+{
+  "name": "@mywright/driver-mobilenext",
+  "version": "0.0.1",
+  "description": "MobileNext driver for Mobilewright",
+  "homepage": "https://mywright.dev",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./reporter": {
+      "types": "./dist/reporter.d.ts",
+      "default": "./dist/reporter.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "prepublishOnly": "tsc -b"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AADHIIII/mobileapp_pilot.git",
+    "directory": "packages/driver-mobilenext"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@mywright/protocol": "^0.0.1",
+    "debug": "^4.4.3",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/debug": "^4.1.13",
+    "@types/ws": "^8.5.0"
+  }
+}

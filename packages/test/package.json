@@ -1,0 +1,38 @@
+{
+  "name": "@mywright/test",
+  "version": "0.0.1",
+  "description": "Test fixtures for Mobilewright",
+  "homepage": "https://mywright.dev",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "prepublishOnly": "tsc -b"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AADHIIII/mobileapp_pilot.git",
+    "directory": "packages/test"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@mywright/core": "^0.0.1",
+    "@mywright/protocol": "^0.0.1",
+    "@playwright/test": "1.58.2",
+    "debug": "^4.4.3",
+    "mywright": "^0.0.1"
+  }
+}

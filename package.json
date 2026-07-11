@@ -1,0 +1,36 @@
+{
+  "name": "mywright-monorepo",
+  "version": "0.0.1",
+  "description": "Mobile device automation framework inspired by Playwright",
+  "homepage": "https://mywright.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AADHIIII/mobileapp_pilot.git"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "example": "npm run build && tsx",
+    "test": "playwright test --config=tests/mywright.config.ts",
+    "test:coverage": "npx c8 --include 'packages/*/src/**/*.ts' --exclude '**/*.test.ts' playwright test --config=tests/mywright.config.ts",
+    "lint": "tsc --noEmit && eslint ."
+  },
+  "devDependencies": {
+    "@mywright/test": "*",
+    "@playwright/test": "1.58.2",
+    "@stylistic/eslint-plugin": "^5.10.0",
+    "@types/node": "^22.19.15",
+    "@typescript-eslint/eslint-plugin": "^8.59.3",
+    "@typescript-eslint/parser": "^8.59.3",
+    "eslint": "^10.4.0",
+    "mywright": "*",
+    "tsx": "^4.0.0",
+    "typescript": "^5.7.0"
+  }
+}

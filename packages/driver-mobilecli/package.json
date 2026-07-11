@@ -1,0 +1,41 @@
+{
+  "name": "@mywright/driver-mobilecli",
+  "version": "0.0.1",
+  "description": "mobilecli driver for Mobilewright",
+  "homepage": "https://mywright.dev",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "prepublishOnly": "tsc -b"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AADHIIII/mobileapp_pilot.git",
+    "directory": "packages/driver-mobilecli"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@mywright/protocol": "^0.0.1",
+    "debug": "^4.4.3",
+    "mobilecli": "0.3.85",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/debug": "^4.1.13",
+    "@types/ws": "^8.5.0"
+  }
+}

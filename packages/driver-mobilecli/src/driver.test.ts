@@ -1,0 +1,366 @@
+import { test, expect } from '@playwright/test';
+import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { MobilecliDriver } from './driver.js';
+
+const ZIP_MAGIC = Buffer.from([0x50, 0x4B, 0x03, 0x04]);
+const tmpDir = mkdtempSync(join(tmpdir(), 'mw-driver-test-'));
+
+test.afterAll(() => {
+  rmSync(tmpDir, { recursive: true });
+});
+
+function createValidZipFile(name: string): string {
+  const path = join(tmpDir, name);
+  writeFileSync(path, ZIP_MAGIC);
+  return path;
+}
+
+function createCorruptZipFile(name: string): string {
+  const path = join(tmpDir, name);
+  writeFileSync(path, Buffer.from([0x00, 0x00, 0x00, 0x00]));
+  return path;
+}
+
+const SIMULATOR_DEVICE_ID = 'sim-iphone-15';
+const SIMULATOR_DEVICE_NAME = 'iPhone 15';
+
+/**
+ * Patch a MobilecliDriver instance so it has a pre-established session and
+ * its `listDevices` call returns a controlled list — no real mobilecli binary
+ * or WebSocket server needed.
+ */
+function createDriverWithSession(opts?: {
+  platform?: 'ios' | 'android';
+  deviceType?: 'simulator' | 'real' | 'emulator';
+}): MobilecliDriver {
+  const platform = opts?.platform ?? 'ios';
+  const deviceType = opts?.deviceType ?? 'simulator';
+
+  const driver = new MobilecliDriver();
+
+  // Inject a fake active session directly into the private field.
+  (driver as any).session = {
+    deviceId: SIMULATOR_DEVICE_ID,
+    deviceName: SIMULATOR_DEVICE_NAME,
+    platform,
+    deviceType,
+    rpc: {
+      call: async () => {
+        throw new Error('RPC call should not have been made');
+      },
+      disconnect: async () => { },
+    },
+  };
+
+  // Stub listDevices to return the simulated device list.
+  driver.listDevices = async () => [
+    {
+      id: SIMULATOR_DEVICE_ID,
+      name: SIMULATOR_DEVICE_NAME,
+      platform,
+      type: deviceType,
+      state: 'online',
+    },
+  ];
+
+  return driver;
+}
+
+function allowRpc(driver: MobilecliDriver): void {
+  (driver as any).session.rpc.call = async () => ({});
+}
+
+interface RecordedCall {
+  method: string;
+  params: Record<string, unknown>;
+}
+
+// Replace the session's RPC transport with a recorder that returns canned
+// responses keyed by method name, capturing every (method, params) pair.
+function recordRpc(
+  driver: MobilecliDriver,
+  responses: Record<string, unknown>,
+): RecordedCall[] {
+  const calls: RecordedCall[] = [];
+  (driver as any).session.rpc.call = async (method: string, params: Record<string, unknown>) => {
+    calls.push({ method, params });
+    return responses[method];
+  };
+  return calls;
+}
+
+test.describe('MobilecliDriver.installApp()', () => {
+  test.describe('iOS simulator', () => {
+    test('accepts a .zip file', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'simulator' });
+      allowRpc(driver);
+      await expect(driver.installApp(createValidZipFile('MyApp.zip'))).resolves.toBeUndefined();
+    });
+
+    test('rejects a .zip file that is not a valid ZIP', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'simulator' });
+      await expect(driver.installApp(createCorruptZipFile('corrupt-sim.zip'))).rejects.toThrow(
+        'is not a valid ZIP file',
+      );
+    });
+
+    test('rejects a .ipa file with instructions for building a .zip', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'simulator' });
+      let error: Error | undefined;
+      try {
+        await driver.installApp('/path/to/MyApp.ipa');
+      } catch (e) {
+        error = e as Error;
+      }
+      expect(error).toBeDefined();
+      expect(error!.message).toContain(`iOS simulator "${SIMULATOR_DEVICE_NAME}" requires a .zip`);
+      expect(error!.message).toContain('xcodebuild');
+      expect(error!.message).toContain('zip -r MyApp.zip MyApp.app');
+      expect(error!.message).toContain('installApps config');
+    });
+
+    test('rejects a .apk file', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'simulator' });
+      await expect(driver.installApp('/path/to/app.apk')).rejects.toThrow(
+        `iOS simulator "${SIMULATOR_DEVICE_NAME}" requires a .zip`,
+      );
+    });
+
+    test('is case-insensitive for extension check', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'simulator' });
+      await expect(driver.installApp('/path/to/MyApp.IPA')).rejects.toThrow(
+        `iOS simulator "${SIMULATOR_DEVICE_NAME}" requires a .zip`,
+      );
+    });
+
+    test('does not make an RPC call when rejected', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'simulator' });
+      let error: Error | undefined;
+      try {
+        await driver.installApp('/path/to/app.ipa');
+      } catch (e) {
+        error = e as Error;
+      }
+      expect(error).toBeDefined();
+      expect(error!.message).not.toContain('RPC call should not have been made');
+    });
+  });
+
+  test.describe('iOS real device', () => {
+    test('accepts a .ipa file', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'real' });
+      allowRpc(driver);
+      await expect(driver.installApp(createValidZipFile('MyApp.ipa'))).resolves.toBeUndefined();
+    });
+
+    test('rejects an .ipa file that is not a valid ZIP', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'real' });
+      await expect(driver.installApp(createCorruptZipFile('corrupt-real.ipa'))).rejects.toThrow(
+        'is not a valid ZIP file',
+      );
+    });
+
+    test('rejects a .zip file', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'real' });
+      await expect(driver.installApp('/path/to/MyApp.zip')).rejects.toThrow(
+        'iOS real device requires a .ipa file',
+      );
+    });
+
+    test('rejects a .apk file', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'real' });
+      await expect(driver.installApp('/path/to/app.apk')).rejects.toThrow(
+        'iOS real device requires a .ipa file',
+      );
+    });
+
+    test('is case-insensitive for extension check', async () => {
+      const driver = createDriverWithSession({ platform: 'ios', deviceType: 'real' });
+      allowRpc(driver);
+      await expect(driver.installApp(createValidZipFile('MyApp.IPA'))).resolves.toBeUndefined();
+    });
+  });
+
+  test.describe('Android', () => {
+    test('accepts a .apk file', async () => {
+      const driver = createDriverWithSession({ platform: 'android', deviceType: 'emulator' });
+      allowRpc(driver);
+      await expect(driver.installApp(createValidZipFile('app.apk'))).resolves.toBeUndefined();
+    });
+
+    test('rejects an .apk file that is not a valid ZIP', async () => {
+      const driver = createDriverWithSession({ platform: 'android', deviceType: 'emulator' });
+      await expect(driver.installApp(createCorruptZipFile('corrupt.apk'))).rejects.toThrow(
+        'is not a valid ZIP file',
+      );
+    });
+
+    test('rejects a .ipa file', async () => {
+      const driver = createDriverWithSession({ platform: 'android', deviceType: 'emulator' });
+      await expect(driver.installApp('/path/to/MyApp.ipa')).rejects.toThrow(
+        'Android requires a .apk file',
+      );
+    });
+
+    test('rejects a .zip file', async () => {
+      const driver = createDriverWithSession({ platform: 'android', deviceType: 'emulator' });
+      await expect(driver.installApp('/path/to/app.zip')).rejects.toThrow(
+        'Android requires a .apk file',
+      );
+    });
+
+    test('is case-insensitive for extension check', async () => {
+      const driver = createDriverWithSession({ platform: 'android', deviceType: 'emulator' });
+      allowRpc(driver);
+      await expect(driver.installApp(createValidZipFile('app.APK'))).resolves.toBeUndefined();
+    });
+  });
+});
+
+test.describe('MobilecliDriver.launchApp()', () => {
+  function launchCallParams(calls: RecordedCall[]): Record<string, unknown> {
+    const launch = calls.find((c) => c.method === 'device.apps.launch');
+    if (!launch) {
+      throw new Error('device.apps.launch was never called');
+    }
+    return launch.params;
+  }
+
+  test('forwards an explicit activity to device.apps.launch', async () => {
+    const driver = createDriverWithSession({ platform: 'android', deviceType: 'emulator' });
+    const calls = recordRpc(driver, {});
+
+    await driver.launchApp('com.example.app', { activity: '.DebugActivity' });
+
+    expect(launchCallParams(calls)).toEqual({
+      deviceId: SIMULATOR_DEVICE_ID,
+      bundleId: 'com.example.app',
+      activity: '.DebugActivity',
+    });
+  });
+
+  test('omits activity from device.apps.launch when not provided', async () => {
+    const driver = createDriverWithSession({ platform: 'android', deviceType: 'emulator' });
+    const calls = recordRpc(driver, {});
+
+    await driver.launchApp('com.example.app');
+
+    expect(launchCallParams(calls)).toEqual({
+      deviceId: SIMULATOR_DEVICE_ID,
+      bundleId: 'com.example.app',
+    });
+  });
+});
+
+test.describe('MobilecliDriver.webViewBridge', () => {
+  test('listWebViews maps device.webview.list entries to WebViewInfo', async () => {
+    const driver = createDriverWithSession();
+    recordRpc(driver, {
+      'device.webview.list': [
+        {
+          id: 'wv-1',
+          url: 'https://example.com/',
+          title: 'Example',
+          bundleId: 'com.example.app',
+          bounds: { x: 0, y: 100, width: 390, height: 700 },
+          isVisible: true,
+        },
+      ],
+    });
+
+    const webviews = await driver.webViewBridge.listWebViews();
+    expect(webviews).toEqual([
+      {
+        id: 'wv-1',
+        url: 'https://example.com/',
+        title: 'Example',
+        nativeBounds: { x: 0, y: 100, width: 390, height: 700 },
+      },
+    ]);
+  });
+
+  test('navigation methods call the matching RPC with the device and webview ids', async () => {
+    const driver = createDriverWithSession();
+    const calls = recordRpc(driver, {});
+    const session = await driver.webViewBridge.attachWebView('wv-1');
+
+    await session.goto('https://example.com/');
+    await session.goBack();
+    await session.goForward();
+    await session.reload();
+
+    expect(calls.map((c) => c.method)).toEqual([
+      'device.webview.goto',
+      'device.webview.goBack',
+      'device.webview.goForward',
+      'device.webview.reload',
+    ]);
+    // deviceId is injected by the driver, id by the session.
+    expect(calls[0].params).toEqual({ deviceId: SIMULATOR_DEVICE_ID, id: 'wv-1', url: 'https://example.com/' });
+    expect(calls[1].params).toEqual({ deviceId: SIMULATOR_DEVICE_ID, id: 'wv-1' });
+  });
+
+  test('evaluate forwards the expression and returns the value directly', async () => {
+    const driver = createDriverWithSession();
+    const calls = recordRpc(driver, { 'device.webview.evaluate': 42 });
+    const session = await driver.webViewBridge.attachWebView('wv-1');
+
+    const value = await session.evaluate<number>('6 * 7');
+    expect(value).toBe(42);
+    expect(calls[0]).toEqual({
+      method: 'device.webview.evaluate',
+      params: { deviceId: SIMULATOR_DEVICE_ID, id: 'wv-1', expression: '6 * 7' },
+    });
+  });
+
+  test('url and title return the raw RPC string results', async () => {
+    const driver = createDriverWithSession();
+    recordRpc(driver, {
+      'device.webview.url': 'https://example.com/page',
+      'device.webview.title': 'Page Title',
+    });
+    const session = await driver.webViewBridge.attachWebView('wv-1');
+
+    expect(await session.url()).toBe('https://example.com/page');
+    expect(await session.title()).toBe('Page Title');
+  });
+});
+
+test.describe('MobilecliDriver.clearText()', () => {
+  test('selects all with cmd+a then deletes on iOS', async () => {
+    const driver = createDriverWithSession({ platform: 'ios' });
+    const calls = recordRpc(driver, { 'device.io.keys': {} });
+
+    await driver.clearText();
+
+    expect(calls).toEqual([
+      { method: 'device.io.keys', params: { deviceId: SIMULATOR_DEVICE_ID, keys: ['cmd+a', 'backspace'] } },
+    ]);
+  });
+
+  test('selects all with ctrl+a then deletes on Android', async () => {
+    const driver = createDriverWithSession({ platform: 'android' });
+    const calls = recordRpc(driver, { 'device.io.keys': {} });
+
+    await driver.clearText();
+
+    expect(calls).toEqual([
+      { method: 'device.io.keys', params: { deviceId: SIMULATOR_DEVICE_ID, keys: ['ctrl+a', 'backspace'] } },
+    ]);
+  });
+});
+
+test.describe('MobilecliDriver.applyDeviceSettings()', () => {
+  test('sends device.settings.apply with the settings and deviceId', async () => {
+    const driver = createDriverWithSession({ platform: 'android' });
+    const calls = recordRpc(driver, { 'device.settings.apply': {} });
+
+    await driver.applyDeviceSettings({ animations: 'off' });
+
+    expect(calls).toEqual([
+      { method: 'device.settings.apply', params: { deviceId: SIMULATOR_DEVICE_ID, animations: 'off' } },
+    ]);
+  });
+});

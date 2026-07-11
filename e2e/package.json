@@ -1,0 +1,20 @@
+{
+  "name": "@mywright/e2e",
+  "version": "0.0.1",
+  "private": true,
+  "description": "End-to-end tests for mywright drivers",
+  "type": "module",
+  "scripts": {
+    "test:mobilecli": "MOBILEWRIGHT_DRIVER=mobilecli node ../packages/mywright/dist/cli.js test",
+    "test:mobilenext": "MOBILEWRIGHT_DRIVER=mobilenext node ../packages/mywright/dist/cli.js test",
+    "test:playwright": "playwright test"
+  },
+  "dependencies": {
+    "mywright": "^0.0.1",
+    "@mywright/test": "^0.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@types/node": "^22.0.0"
+  }
+}

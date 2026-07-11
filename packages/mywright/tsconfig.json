@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../protocol" },
+    { "path": "../mywright-core" },
+    { "path": "../driver-mobilecli" },
+    { "path": "../driver-mobilenext" },
+    { "path": "../inspector" }
+  ]
+}

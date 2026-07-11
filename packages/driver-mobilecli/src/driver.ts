@@ -1,0 +1,623 @@
+import createDebug from 'debug';
+import { execFileSync } from 'node:child_process';
+import { openSync, readSync, closeSync } from 'node:fs';
+import type {
+  AppInfo,
+  Bounds,
+  ConnectionConfig,
+  DeviceInfo,
+  DeviceSettings,
+  DeviceState,
+  DeviceType,
+  GestureSequence,
+  HardwareButton,
+  LaunchOptions,
+  ListDevicesOptions,
+  MobilewrightDriver,
+  Orientation,
+  Platform,
+  RecordingOptions,
+  RecordingResult,
+  ScreenSize,
+  ScreenshotOptions,
+  Session,
+  SwipeDirection,
+  SwipeOptions,
+  ViewNode,
+  WebViewBridge,
+  WebViewInfo,
+  WebViewSession,
+} from '@mywright/protocol';
+import { RpcClient } from './rpc-client.js';
+import { resolveMobilecliBinary } from './resolve-binary.js';
+
+export const DEFAULT_URL = 'ws://localhost:12000/ws';
+
+// ─── mobilecli RPC response types ─────────────────────────────
+
+/** Element shape returned by mobilecli's device.dump.ui JSON response */
+interface MobilecliElement {
+  type: string;
+  text?: string;
+  label?: string;
+  name?: string;
+  value?: string;
+  identifier?: string;
+  placeholder?: string;
+  rect?: { x: number; y: number; width: number; height: number };
+  children?: MobilecliElement[];
+  visible?: boolean;
+  enabled?: boolean;
+}
+
+interface MobilecliAppEntry {
+  packageName?: string;
+  bundleId?: string;
+  appName?: string;
+  version?: string;
+}
+
+interface MobilecliDeviceInfoResponse {
+  device: {
+    platform: string;
+    screenSize?: { 
+      width: number; 
+      height: number;
+      scale: number;
+    };
+  };
+}
+
+interface MobilecliDeviceEntry {
+  id?: string;
+  udid?: string;
+  name: string;
+  platform: string;
+  type: string;
+  state: string;
+  model?: string;
+  version?: string;
+}
+
+interface MobilecliScreenshotResponse {
+  data: string;
+}
+
+interface MobilecliOrientationResponse {
+  orientation: string;
+}
+
+interface MobilecliUIDumpResponse {
+  elements: MobilecliElement[];
+}
+
+interface MobilecliDevicesResponse {
+  status: string;
+  data: { devices: MobilecliDeviceEntry[]; };
+}
+
+interface MobilecliAgentStatusResponse {
+  status: string;
+  data: {
+    message?: string;
+    agent?: { version: string; bundleId: string };
+  };
+}
+
+/** A single embedded webview as returned by device.webview.list */
+interface MobilecliWebViewEntry {
+  id: string;
+  url: string;
+  title: string;
+  bundleId?: string;
+  processName?: string;
+  bounds?: Bounds;
+  isVisible?: boolean;
+}
+
+/** RPC caller bound to a device, used by the webview session. */
+type WebViewRpcCall = <T = unknown>(method: string, params?: Record<string, unknown>) => Promise<T>;
+
+const VALID_PLATFORMS = new Set<string>(['ios', 'android']);
+const VALID_DEVICE_TYPES = new Set<string>(['real', 'simulator', 'emulator']);
+const VALID_DEVICE_STATES = new Set<string>(['online', 'offline']);
+
+function toPlatform(value: string): Platform | undefined {
+  return VALID_PLATFORMS.has(value) ? value as Platform : undefined;
+}
+
+function toDeviceType(value: string): DeviceType {
+  return VALID_DEVICE_TYPES.has(value) ? value as DeviceType : 'real';
+}
+
+function toDeviceState(value: string): DeviceState {
+  return VALID_DEVICE_STATES.has(value) ? value as DeviceState : 'offline';
+}
+
+function elementToViewNode(el: MobilecliElement): ViewNode {
+  const bounds = el.rect ?? { x: 0, y: 0, width: 0, height: 0 };
+  return {
+    type: el.type ?? 'Unknown',
+    label: el.label || undefined,
+    identifier: el.identifier || el.name || undefined,
+    value: el.value || undefined,
+    text: el.text || undefined,
+    placeholder: el.placeholder || undefined,
+    isVisible: typeof el.visible === 'boolean' ? el.visible : bounds.width > 0 && bounds.height > 0,
+    isEnabled: el.enabled ?? true,
+    bounds,
+    children: el.children?.map(elementToViewNode) ?? [],
+    raw: { ...el },
+  };
+}
+
+const ZIP_MAGIC = Buffer.from([0x50, 0x4B, 0x03, 0x04]);
+
+function assertValidZipFile(path: string): void {
+  const buf = Buffer.alloc(4);
+  const fd = openSync(path, 'r');
+  try {
+    readSync(fd, buf, { offset: 0, length: 4, position: 0 });
+  } finally {
+    closeSync(fd);
+  }
+  if (!buf.equals(ZIP_MAGIC)) {
+    throw new Error(`"${path}" is not a valid ZIP file`);
+  }
+}
+
+const debug = createDebug('mw:driver-mobilecli');
+
+/**
+ * A WebViewSession backed by mobilecli's device.webview.* RPC methods.
+ * Bound to a single webview `id`; the deviceId is injected by the caller.
+ * The core's WebLocator drives the page through evaluate() and the injected
+ * DOM selector engine.
+ */
+class MobilecliWebViewSession implements WebViewSession {
+  constructor(
+    private readonly call: WebViewRpcCall,
+    private readonly id: string,
+  ) {}
+
+  async evaluate<T = unknown>(expr: string): Promise<T> {
+    // mobilecli evaluates the expression and returns the value directly
+    // (not wrapped in a { result } envelope).
+    debug('webview.evaluate len=%d prefix=%j', expr.length, expr.slice(0, 100));
+    const result = await this.call<T>('device.webview.evaluate', {
+      id: this.id,
+      expression: expr,
+    });
+    if (expr.length < 2000) {
+      debug('webview.evaluate done len=%d result=%j', expr.length, result);
+    } else {
+      debug('webview.evaluate done len=%d', expr.length);
+    }
+    return result;
+  }
+
+  async goto(url: string): Promise<void> {
+    await this.call('device.webview.goto', { id: this.id, url });
+  }
+
+  async goBack(): Promise<void> {
+    await this.call('device.webview.goBack', { id: this.id });
+  }
+
+  async goForward(): Promise<void> {
+    await this.call('device.webview.goForward', { id: this.id });
+  }
+
+  async reload(): Promise<void> {
+    await this.call('device.webview.reload', { id: this.id });
+  }
+
+  async url(): Promise<string> {
+    return this.call<string>('device.webview.url', { id: this.id });
+  }
+
+  async title(): Promise<string> {
+    return this.call<string>('device.webview.title', { id: this.id });
+  }
+
+  async waitForLoadState(state?: 'load' | 'domcontentloaded'): Promise<void> {
+    await this.call('device.webview.waitForLoadState', {
+      id: this.id,
+      ...(state !== undefined && { state }),
+    });
+  }
+
+  async close(): Promise<void> {
+    // mobilecli has no webview-close RPC; webviews are owned by the host app.
+  }
+}
+
+export class MobilecliDriver implements MobilewrightDriver {
+  private session: { deviceId: string; deviceName: string; platform: Platform; deviceType: DeviceType; rpc: RpcClient } | null = null;
+  private readonly serverUrl: string;
+
+  constructor(opts?: { url?: string }) {
+    this.serverUrl = opts?.url ?? DEFAULT_URL;
+  }
+
+  // ─── Connection ──────────────────────────────────────────────
+
+  async connect(config: ConnectionConfig): Promise<Session> {
+    const url = config.url ?? this.serverUrl;
+    debug('connecting to %s', url);
+    const rpc = new RpcClient(url, config.timeout);
+    await rpc.connect();
+    debug('websocket connected');
+
+    const platform = config.platform;
+    let device: DeviceInfo;
+    if (config.deviceId && config.deviceType) {
+      device = { id: config.deviceId, name: '', platform, type: config.deviceType, state: 'online' };
+    } else if (config.deviceId) {
+      device = await this.findDeviceById(config.deviceId);
+    } else {
+      device = await this.resolveDevice(platform, config.deviceName);
+    }
+    debug('resolved device %s (platform=%s, type=%s)', device.id, platform, device.type);
+
+    this.ensureAgentInstalled(device);
+
+    this.session = { deviceId: device.id, deviceName: device.name, platform, deviceType: device.type, rpc };
+    return { deviceId: device.id, platform };
+  }
+
+  private async findDeviceById(deviceId: string): Promise<DeviceInfo> {
+    const allDevices = await this.listDevices();
+    const device = allDevices.find((d) => d.id === deviceId);
+    if (!device) {
+      throw new Error(`Device ${deviceId} not found`);
+    }
+    return device;
+  }
+
+  private async resolveDevice(
+    platform: Platform,
+    deviceName?: RegExp | string,
+  ): Promise<DeviceInfo> {
+    const allDevices = await this.listDevices();
+    debug('found %d devices, resolving for platform=%s deviceName=%s', allDevices.length, platform, deviceName);
+
+    const online = allDevices.filter(
+      (d) => d.platform === platform && d.state === 'online',
+    );
+
+    let candidates = online.filter(
+      (d) => d.type === 'simulator' || d.type === 'emulator',
+    );
+    if (candidates.length === 0) {
+      candidates = online;
+    }
+
+    if (deviceName) {
+      const pattern = typeof deviceName === 'string' ? new RegExp(deviceName) : deviceName;
+      candidates = candidates.filter((d) => pattern.test(d.name));
+      if (candidates.length === 0) {
+        const available = online.map((d) => d.name).join(', ');
+        throw new Error(
+          `No online ${platform} device matching ${deviceName} found.\n` +
+            (available ? `Available: ${available}` : `No online ${platform} devices found.`),
+        );
+      }
+    }
+
+    if (candidates.length === 0) {
+      throw new Error(
+        `No online ${platform} devices found.\n\n` +
+          (platform === 'ios'
+            ? 'Start a simulator in Xcode, or boot one with:\n  xcrun simctl boot "<simulator name>"'
+            : 'Start an emulator in Android Studio, or boot one with:\n  emulator -avd <avd_name>'),
+      );
+    }
+
+    return candidates[0];
+  }
+
+  private ensureAgentInstalled(device: DeviceInfo): void {
+    const binary = resolveMobilecliBinary();
+    debug('running: %s agent status --device %s', binary, device.id);
+    const statusOutput = execFileSync(binary, ['agent', 'status', '--device', device.id], { encoding: 'utf8' });
+    debug('agent status output: %s', statusOutput.trim());
+    const statusResponse = JSON.parse(statusOutput) as MobilecliAgentStatusResponse;
+    if (statusResponse.status === 'ok') {
+      return;
+    }
+    if (device.type === 'simulator' || device.type === 'emulator') {
+      debug('agent not installed on %s %s, installing automatically', device.type, device.id);
+      debug('running: %s agent install --device %s --verbose', binary, device.id);
+      const installOutput = execFileSync(binary, ['agent', 'install', '--device', device.id, '--verbose'], { encoding: 'utf8' });
+      debug('agent install output: %s', installOutput.trim());
+      const verifyOutput = execFileSync(binary, ['agent', 'status', '--device', device.id], { encoding: 'utf8' });
+      const verifyResponse = JSON.parse(verifyOutput) as MobilecliAgentStatusResponse;
+      if (verifyResponse.status !== 'ok') {
+        throw new Error(`agent install failed on ${device.type} ${device.id}: ${verifyResponse.data?.message ?? 'unknown error'}`);
+      }
+      return;
+    }
+    throw new Error(`agent not installed, run \`npx mywright install --device ${device.id}\` to get started`);
+  }
+
+  async disconnect(): Promise<void> {
+    await this.requireSession().rpc.disconnect();
+    this.session = null;
+  }
+
+  async applyDeviceSettings(settings: DeviceSettings): Promise<void> {
+    await this.call('device.settings.apply', { ...settings });
+  }
+
+  // ─── Element Operations ──────────────────────────────────────
+
+  async getViewHierarchy(): Promise<ViewNode[]> {
+    const result = await this.call<MobilecliUIDumpResponse>('device.dump.ui');
+    return result.elements.map(elementToViewNode);
+  }
+
+  async tap(x: number, y: number): Promise<void> {
+    await this.call('device.io.tap', { x: Math.round(x), y: Math.round(y) });
+  }
+
+  async doubleTap(x: number, y: number): Promise<void> {
+    await this.call('device.io.tap', { x, y });
+    await this.call('device.io.tap', { x, y });
+  }
+
+  async longPress(x: number, y: number, duration?: number): Promise<void> {
+    await this.call('device.io.longpress', { x, y, ...(duration !== undefined && { duration }) });
+  }
+
+  async typeText(text: string): Promise<void> {
+    await this.call('device.io.text', { text });
+  }
+
+  async pressKeys(keys: string[]): Promise<void> {
+    await this.call('device.io.keys', { keys });
+  }
+
+  async clearText(): Promise<void> {
+    const selectAll = this.requireSession().platform === 'ios' ? 'cmd+a' : 'ctrl+a';
+    await this.pressKeys([selectAll, 'backspace']);
+  }
+
+  async swipe(direction: SwipeDirection, opts?: SwipeOptions): Promise<void> {
+    const screen = await this.getScreenSize();
+    const centerX = screen.width / 2;
+    const centerY = screen.height / 2;
+
+    const startX = opts?.startX ?? centerX;
+    const startY = opts?.startY ?? centerY;
+
+    const isHorizontal = direction === 'left' || direction === 'right';
+    const defaultDistance = (isHorizontal ? screen.width : screen.height) * 0.5;
+    const distance = opts?.distance ?? defaultDistance;
+
+    let endX = startX;
+    let endY = startY;
+    switch (direction) {
+      case 'up':    endY = startY - distance; break;
+      case 'down':  endY = startY + distance; break;
+      case 'left':  endX = startX - distance; break;
+      case 'right': endX = startX + distance; break;
+    }
+
+    await this.call('device.io.swipe', {
+      x1: Math.round(startX),
+      y1: Math.round(startY),
+      x2: Math.round(endX),
+      y2: Math.round(endY),
+      ...(opts?.duration !== undefined && { duration: opts.duration }),
+    });
+  }
+
+  async gesture(gestures: GestureSequence): Promise<void> {
+    await this.call('device.io.gesture', { actions: gestures.pointers });
+  }
+
+  async pressButton(button: HardwareButton): Promise<void> {
+    await this.call('device.io.button', { button });
+  }
+
+  // ─── Screen Operations ───────────────────────────────────────
+
+  async screenshot(opts?: ScreenshotOptions): Promise<Buffer> {
+    const result = await this.call<MobilecliScreenshotResponse>('device.screenshot', {
+      ...(opts?.format && { format: opts.format }),
+      ...(opts?.quality !== undefined && { quality: opts.quality }),
+    });
+    let b64 = result.data;
+    const commaIdx = b64.indexOf(',');
+    if (commaIdx !== -1) {
+      b64 = b64.slice(commaIdx + 1);
+    }
+    return Buffer.from(b64, 'base64');
+  }
+
+  async getScreenSize(): Promise<ScreenSize> {
+    const result = await this.call<MobilecliDeviceInfoResponse>('device.info');
+    const info = result.device;
+    return info.screenSize ?? { width: 0, height: 0, scale: 1 };
+  }
+
+  async getOrientation(): Promise<Orientation> {
+    const result = await this.call<MobilecliOrientationResponse>('device.io.orientation.get');
+    return result.orientation === 'landscape' ? 'landscape' : 'portrait';
+  }
+
+  async setOrientation(orientation: Orientation): Promise<void> {
+    await this.call('device.io.orientation.set', { orientation });
+  }
+
+  // ─── Recording Operations ─────────────────────────────────────
+
+  async startRecording(opts: RecordingOptions): Promise<void> {
+    await this.call('device.screenrecord', {
+      output: opts.output,
+      ...(opts.timeLimit !== undefined && { timeLimit: opts.timeLimit }),
+    });
+  }
+
+  async stopRecording(): Promise<RecordingResult> {
+    return this.call<RecordingResult>('device.screenrecord.stop');
+  }
+
+  // ─── App Operations ──────────────────────────────────────────
+
+  async launchApp(bundleId: string, opts?: LaunchOptions): Promise<void> {
+    debug('launching %s', bundleId);
+    // iOS/simulator: DeviceKit must be running before the app launches.
+    // A getForegroundApp() call here ensures DeviceKit is up first —
+    // otherwise its startup minimizes the freshly-launched app.
+    if (this.requireSession().platform === 'ios') {
+      try {
+        await this.getForegroundApp();
+      } catch {
+        // No foreground app yet — fine, we just need DeviceKit running.
+      }
+    }
+    await this.call('device.apps.launch', {
+      bundleId,
+      ...(opts?.locales && { locales: opts.locales }),
+      ...(opts?.activity && { activity: opts.activity }),
+    });
+    debug('launched %s', bundleId);
+  }
+
+  async terminateApp(bundleId: string): Promise<void> {
+    debug('terminating %s', bundleId);
+    await this.call('device.apps.terminate', { bundleId });
+    debug('terminated %s', bundleId);
+  }
+
+  async listApps(): Promise<AppInfo[]> {
+    // iOS returns a flat array, Android returns { apps: [...] }. Support both
+    // until the Android mobilecli response is aligned.
+    const result = await this.call<MobilecliAppEntry[] | { apps: MobilecliAppEntry[] }>('device.apps.list');
+    const apps = Array.isArray(result) ? result : result.apps;
+
+    return apps.map((app) => ({
+      bundleId: app.bundleId ?? app.packageName ?? '',
+      name: app.appName,
+      version: app.version,
+    }));
+  }
+
+  async getForegroundApp(): Promise<AppInfo> {
+    const result = await this.call<MobilecliAppEntry>('device.apps.foreground');
+    return {
+      bundleId: result.bundleId ?? result.packageName ?? '',
+      name: result.appName,
+      version: result.version,
+    };
+  }
+
+  async installApp(path: string): Promise<void> {
+    const session = this.requireSession();
+    const isSimulator = session.deviceType === 'simulator' || session.deviceType === 'emulator';
+
+    if (session.platform === 'ios') {
+      if (isSimulator) {
+        if (!/\.zip$/i.test(path)) {
+          throw new Error(
+            `iOS simulator "${session.deviceName}" requires a .zip of the .app bundle, got: "${path}".\n\n` +
+            'Build and package it with:\n\n' +
+            '  xcodebuild -scheme <Scheme> -configuration Debug \\\n' +
+            `    -destination "platform=iOS Simulator,name=${session.deviceName}" \\\n` +
+            '    -derivedDataPath build build\n' +
+            '  cd build/Build/Products/Debug-iphonesimulator\n' +
+            '  zip -r MyApp.zip MyApp.app\n\n' +
+            'Then update your installApps config to point to MyApp.zip.',
+          );
+        }
+      } else {
+        if (!/\.ipa$/i.test(path)) {
+          throw new Error(`iOS real device requires a .ipa file, got: "${path}".`);
+        }
+      }
+    } else if (session.platform === 'android') {
+      if (!/\.apk$/i.test(path)) {
+        throw new Error(`Android requires a .apk file, got: "${path}".`);
+      }
+    }
+
+    assertValidZipFile(path);
+    debug('installing %s', path);
+    await this.call('device.apps.install', { path });
+    debug('installed %s', path);
+  }
+
+  async uninstallApp(bundleId: string): Promise<void> {
+    await this.call('device.apps.uninstall', { bundleId });
+  }
+
+  // ─── Device Operations ───────────────────────────────────────
+
+  async listDevices(opts?: ListDevicesOptions): Promise<DeviceInfo[]> {
+    const binary = resolveMobilecliBinary();
+    debug('listing devices');
+    const output = execFileSync(binary, ['devices'], { encoding: 'utf8' });
+    const response = JSON.parse(output) as MobilecliDevicesResponse;
+    let devices = response.data.devices;
+
+    if (opts?.platform) {
+      devices = devices.filter((d) => d.platform === opts.platform);
+    }
+    if (opts?.state) {
+      devices = devices.filter((d) => d.state === opts.state);
+    }
+
+    const result = devices
+      .filter((d) => toPlatform(d.platform) !== undefined)
+      .map((d) => ({
+        id: d.id ?? d.udid ?? '',
+        name: d.name,
+        platform: toPlatform(d.platform)!,
+        type: toDeviceType(d.type),
+        state: toDeviceState(d.state),
+        model: d.model,
+        osVersion: d.version,
+      }));
+    debug('found %d device(s)', result.length);
+    return result;
+  }
+
+  async openUrl(url: string): Promise<void> {
+    await this.call('device.url', { url });
+  }
+
+  // ─── WebView ─────────────────────────────────────────────────
+
+  get webViewBridge(): WebViewBridge {
+    const call: WebViewRpcCall = (method, params) => this.call(method, params);
+    return {
+      listWebViews: async (): Promise<WebViewInfo[]> => {
+        const entries = await this.call<MobilecliWebViewEntry[]>('device.webview.list');
+        return entries.map((e) => ({
+          id: e.id,
+          url: e.url,
+          title: e.title,
+          ...(e.bounds && { nativeBounds: e.bounds }),
+        }));
+      },
+      attachWebView: async (id: string): Promise<WebViewSession> => {
+        return new MobilecliWebViewSession(call, id);
+      },
+    };
+  }
+
+  // ─── Helpers ─────────────────────────────────────────────────
+
+  /** RPC call on the active session, auto-injecting deviceId. */
+  private call<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T> {
+    const session = this.requireSession();
+    return session.rpc.call<T>(method, { deviceId: session.deviceId, ...params });
+  }
+
+  private requireSession() {
+    if (!this.session) throw new Error('No active session. Call connect() first.');
+    return this.session;
+  }
+}
