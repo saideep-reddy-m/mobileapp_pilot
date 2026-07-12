@@ -25,6 +25,7 @@
     { "path": "packages/driver-mobilecli" },
     { "path": "packages/driver-mobilenext" },
     { "path": "packages/inspector" },
+    { "path": "packages/skills" },
     { "path": "packages/mywright" },
     { "path": "packages/test" }
   ]
