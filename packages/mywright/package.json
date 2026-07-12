@@ -39,6 +39,7 @@
     "@mywright/driver-mobilenext": "^0.0.1",
     "@mywright/inspector": "^0.0.1",
     "@mywright/protocol": "^0.0.1",
+    "@mywright/skills": "^0.0.1",
     "commander": "^14.0.3",
     "open": "^10.2.0",
     "debug": "^4.4.3",

@@ -13,6 +13,7 @@ import { MobilecliDriver, DEFAULT_URL, resolveMobilecliBinary } from '@mywright/
 import { ensureMobilecliReachable } from './server.js';
 import { loadConfig } from './config.js';
 import { gatherChecks, renderTerminal, renderJSON } from './commands/doctor.js';
+import { runSkillsBuild } from './commands/skills.js';
 import { brandReport } from './reporter.js';
 import { telemetry } from './telemetry.js';
 
@@ -300,6 +301,23 @@ program
     }
 
     if (checks.some(c => c.status === 'error')) process.exitCode = 1;
+  });
+
+// ── skills ─────────────────────────────────────────────────────────────
+const skills = program
+  .command('skills')
+  .description('build and inspect Mobilewright skill files');
+
+skills
+  .command('build')
+  .description('generate typed page objects from .skill.json files')
+  .option('--in <dir>', 'directory containing .skill.json files', 'skills')
+  .option('--out <dir>', 'directory for generated page objects', 'skills/generated')
+  .action(async (opts: { in: string; out: string }) => {
+    const messages = await runSkillsBuild({ inDir: resolve(process.cwd(), opts.in), outDir: resolve(process.cwd(), opts.out) });
+    for (const message of messages) {
+      console.log(message);
+    }
   });
 
 // ── inspect ────────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@
   "references": [
     { "path": "../protocol" },
     { "path": "../mywright-core" },
+    { "path": "../skills" },
     { "path": "../mywright" }
   ]
 }

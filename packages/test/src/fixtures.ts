@@ -14,6 +14,7 @@ import {
 } from 'mywright';
 import { expect } from '@mywright/core';
 import type { Device, Screen } from '@mywright/core';
+import { createSkillPageFactory, type SkillPageFactory } from './skills.js';
 
 const debug = createDebug('mw:test:fixtures');
 
@@ -51,6 +52,7 @@ type MobilewrightTestFixtures = {
   deviceName: RegExp | undefined;
   installApps: string | string[] | undefined;
   viewTree: 'on-failure' | 'off';
+  skillPage: SkillPageFactory;
   device: Device;
 };
 
@@ -229,6 +231,10 @@ export const test = base.extend<MobilewrightTestFixtures>({
         }
       }
     }
+  },
+
+  skillPage: async ({ screen }, use, testInfo) => {
+    await use(createSkillPageFactory(screen, testInfo.annotations));
   },
 });
 

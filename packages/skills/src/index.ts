@@ -11,6 +11,13 @@ export {
   type SkillElementMap,
 } from './schema.js';
 export {
+  buildSkillPages,
+  generatePageObject,
+  type BuildSkillPagesOptions,
+  type BuildSkillPagesResult,
+  type GeneratePageObjectOptions,
+} from './generate.js';
+export {
   SkillLocator,
   SkillPage,
   SkillPageError,

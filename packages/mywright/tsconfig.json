@@ -10,6 +10,7 @@
     { "path": "../mywright-core" },
     { "path": "../driver-mobilecli" },
     { "path": "../driver-mobilenext" },
+    { "path": "../skills" },
     { "path": "../inspector" }
   ]
 }

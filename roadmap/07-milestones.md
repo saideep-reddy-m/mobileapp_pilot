@@ -7,7 +7,7 @@ folding what was *learned* back into the affected chapters (see [README](README.
 |---|---|---|---|---|
 | 0 | **Spike:** mobilecli + real iPhone + Best Buy — confirm `getViewHierarchy()` sees the app; check for webview-opaque regions | — | ½ day | 🔶 |
 | 1 | **First useful version** (hand-written, no skills): search "laptop" → PLP sponsored detection → PDP detection → artifacts. Port of the Maps test. | 0 | 1 day | 🔶 |
-| 2 | **Skill schema + runtime** (`@mywright/skills`: schema, SkillPage, chain resolution) | — | 3–4 days | 🔶 |
+| 2 | **Skill schema + runtime** (`@mywright/skills`: schema, SkillPage, chain resolution) | — | 3–4 days | ✅ |
 | 3 | **Recorder** (inspector record mode: tap-through capture → recording.jsonl) | 2 | 4–5 days | ⬜ |
 | 4 | **Learner + generator** (segmentation, mining, merge, page-object emission, naming UI) | 3 | 5–7 days | ⬜ |
 | 5 | **Best Buy skills recorded**; rewrite milestone-1 test on skills; add home/cart/store | 4 | 2 days | ⬜ |
@@ -36,7 +36,9 @@ continues to load and expose sponsored placements.
 2026-07-12 Milestone 2 note: `@mywright/skills` has started with the schema/runtime
 slice: typed skill JSON validation, `SkillPage`, locator-chain fallback resolution,
 drift callbacks when a fallback selector is used, and page signature assertion.
-Remaining Milestone 2 work: generated typed page objects, CLI build command, and test
-fixture integration.
+The generator, CLI command, and fixture integration were tracked as the final slice below.
+
+2026-07-12 Milestone 2 completion note: generated typed page objects, `mywright skills
+build`, and the `skillPage` test fixture integration are now implemented and verified.
 
 Next: [08 — Risks](08-risks.md)

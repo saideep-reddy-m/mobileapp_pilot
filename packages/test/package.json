@@ -31,6 +31,7 @@
   "dependencies": {
     "@mywright/core": "^0.0.1",
     "@mywright/protocol": "^0.0.1",
+    "@mywright/skills": "^0.0.1",
     "@playwright/test": "1.58.2",
     "debug": "^4.4.3",
     "mywright": "^0.0.1"
