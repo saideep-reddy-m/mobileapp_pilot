@@ -24,11 +24,18 @@ function resolveDriver(): DriverConfig {
   }
 }
 
+function resolveDeviceName(): RegExp | undefined {
+  const pattern = process.env['MOBILEWRIGHT_DEVICE_NAME'];
+  return pattern ? new RegExp(pattern) : undefined;
+}
+
 const config: MobilewrightConfig = defineConfig({
   testDir: './src',
   testMatch: '**/*.test.ts',
   retries: 0,
   timeout: 60_000,
+  deviceId: process.env['MOBILEWRIGHT_DEVICE_ID'],
+  deviceName: resolveDeviceName(),
 
   // supports mobilecli and mobilenext drivers
   driver: resolveDriver(),
