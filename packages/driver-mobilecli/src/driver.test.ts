@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MobilecliDriver } from './driver.js';
+import { MobilecliDriver, parseMobilecliJsonOutput } from './driver.js';
 
 const ZIP_MAGIC = Buffer.from([0x50, 0x4B, 0x03, 0x04]);
 const tmpDir = mkdtempSync(join(tmpdir(), 'mw-driver-test-'));
@@ -25,6 +25,14 @@ function createCorruptZipFile(name: string): string {
 
 const SIMULATOR_DEVICE_ID = 'sim-iphone-15';
 const SIMULATOR_DEVICE_NAME = 'iPhone 15';
+
+test.describe('parseMobilecliJsonOutput()', () => {
+  test('throws a clear error when mobilecli returns empty output', () => {
+    expect(() => parseMobilecliJsonOutput('', 'agent status')).toThrow(
+      'mobilecli agent status returned no output',
+    );
+  });
+});
 
 /**
  * Patch a MobilecliDriver instance so it has a pre-established session and

@@ -1,0 +1,23 @@
+# 07 — Milestones
+
+Status legend: ⬜ not started · 🔶 in progress · ✅ done. Closing a milestone requires
+folding what was *learned* back into the affected chapters (see [README](README.md)).
+
+| # | Milestone | Depends on | Effort | Status |
+|---|---|---|---|---|
+| 0 | **Spike:** mobilecli + real iPhone + Best Buy — confirm `getViewHierarchy()` sees the app; check for webview-opaque regions | — | ½ day | ⬜ |
+| 1 | **First useful version** (hand-written, no skills): search "laptop" → PLP sponsored detection → PDP detection → artifacts. Port of the Maps test. | 0 | 1 day | ⬜ |
+| 2 | **Skill schema + runtime** (`@mywright/skills`: schema, SkillPage, chain resolution) | — | 3–4 days | ⬜ |
+| 3 | **Recorder** (inspector record mode: tap-through capture → recording.jsonl) | 2 | 4–5 days | ⬜ |
+| 4 | **Learner + generator** (segmentation, mining, merge, page-object emission, naming UI) | 3 | 5–7 days | ⬜ |
+| 5 | **Best Buy skills recorded**; rewrite milestone-1 test on skills; add home/cart/store | 4 | 2 days | ⬜ |
+| 6 | **Analytics fixture** (mitmproxy; pivot to debug console if cert-pinned) | 1 | 2–4 days | ⬜ |
+| 7 | **Self-healing loop** (`skills doctor`, drift reports, re-record prompts) | 5 | 3 days | ⬜ |
+| 8 | **Breadth expansion**: multiple search terms (`laptop`, `tv`, `headphones`, …) as a parameterized matrix over the same PLP skill; category browse; per-term placement baselines | 5 | 2 days | ⬜ |
+| 9 | **Automation flywheel** (scheduled canary, drift-triggered re-record queue, corpus auto-growth — see [11](11-self-improvement-loop.md)) | 7 | 3–4 days | ⬜ |
+
+Milestone 1 delivers value in ~1.5 days; everything after compounds it. Milestone 8 is
+where skills pay off: adding a search term is one line in a data table, not a new test.
+Milestone 9 is where maintenance stops being manual.
+
+Next: [08 — Risks](08-risks.md)

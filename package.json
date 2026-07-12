@@ -17,8 +17,8 @@
   "scripts": {
     "build": "tsc -b",
     "example": "npm run build && tsx",
-    "test": "playwright test --config=tests/mywright.config.ts",
-    "test:coverage": "npx c8 --include 'packages/*/src/**/*.ts' --exclude '**/*.test.ts' playwright test --config=tests/mywright.config.ts",
+    "test": "playwright test --config=tests/mobilewright.config.ts",
+    "test:coverage": "npx c8 --include 'packages/*/src/**/*.ts' --exclude '**/*.test.ts' playwright test --config=tests/mobilewright.config.ts",
     "lint": "tsc --noEmit && eslint ."
   },
   "devDependencies": {

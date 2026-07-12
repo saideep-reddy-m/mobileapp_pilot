@@ -5,8 +5,8 @@
   "description": "End-to-end tests for mywright drivers",
   "type": "module",
   "scripts": {
-    "test:mobilecli": "MOBILEWRIGHT_DRIVER=mobilecli node ../packages/mywright/dist/cli.js test",
-    "test:mobilenext": "MOBILEWRIGHT_DRIVER=mobilenext node ../packages/mywright/dist/cli.js test",
+    "test:mobilecli": "MOBILEWRIGHT_DRIVER=mobilecli node ../packages/mywright/dist/cli.js test --config mobilewright.config.ts",
+    "test:mobilenext": "MOBILEWRIGHT_DRIVER=mobilenext node ../packages/mywright/dist/cli.js test --config mobilewright.config.ts",
     "test:playwright": "playwright test"
   },
   "dependencies": {

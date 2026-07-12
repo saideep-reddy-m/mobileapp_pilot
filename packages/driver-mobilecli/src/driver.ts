@@ -168,6 +168,18 @@ function assertValidZipFile(path: string): void {
 
 const debug = createDebug('mw:driver-mobilecli');
 
+export function parseMobilecliJsonOutput<T>(output: string, commandName: string): T {
+  const trimmed = output.trim();
+  if (!trimmed) {
+    throw new Error(`mobilecli ${commandName} returned no output`);
+  }
+  try {
+    return JSON.parse(trimmed) as T;
+  } catch (err) {
+    throw new Error(`mobilecli ${commandName} returned invalid JSON: ${(err as Error).message}`);
+  }
+}
+
 /**
  * A WebViewSession backed by mobilecli's device.webview.* RPC methods.
  * Bound to a single webview `id`; the deviceId is injected by the caller.
@@ -322,7 +334,7 @@ export class MobilecliDriver implements MobilewrightDriver {
     debug('running: %s agent status --device %s', binary, device.id);
     const statusOutput = execFileSync(binary, ['agent', 'status', '--device', device.id], { encoding: 'utf8' });
     debug('agent status output: %s', statusOutput.trim());
-    const statusResponse = JSON.parse(statusOutput) as MobilecliAgentStatusResponse;
+    const statusResponse = parseMobilecliJsonOutput<MobilecliAgentStatusResponse>(statusOutput, 'agent status');
     if (statusResponse.status === 'ok') {
       return;
     }
@@ -332,7 +344,7 @@ export class MobilecliDriver implements MobilewrightDriver {
       const installOutput = execFileSync(binary, ['agent', 'install', '--device', device.id, '--verbose'], { encoding: 'utf8' });
       debug('agent install output: %s', installOutput.trim());
       const verifyOutput = execFileSync(binary, ['agent', 'status', '--device', device.id], { encoding: 'utf8' });
-      const verifyResponse = JSON.parse(verifyOutput) as MobilecliAgentStatusResponse;
+      const verifyResponse = parseMobilecliJsonOutput<MobilecliAgentStatusResponse>(verifyOutput, 'agent status');
       if (verifyResponse.status !== 'ok') {
         throw new Error(`agent install failed on ${device.type} ${device.id}: ${verifyResponse.data?.message ?? 'unknown error'}`);
       }
