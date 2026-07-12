@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildSkillPages, learnSkillsFromRecording, parseRecordingJsonl } from '@mywright/skills';
+import { buildSkillPages, learnSkillsFromRecording, mergeLearnedSkill, parseRecordingJsonl, validateSkill, type Skill } from '@mywright/skills';
 
 export interface SkillsBuildOptions {
   inDir: string;
@@ -41,10 +41,21 @@ export async function runSkillsLearn(options: SkillsLearnOptions): Promise<strin
   const messages: string[] = [];
   for (const skill of result.skills) {
     const path = join(options.outDir, `${skill.page}.skill.json`);
-    await writeFile(path, `${JSON.stringify(skill, null, 2)}\n`, 'utf8');
+    const existing = await readSkillIfExists(path);
+    const output = existing ? mergeLearnedSkill(existing, skill) : skill;
+    await writeFile(path, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
     messages.push(`learned ${path}`);
   }
   return messages;
+}
+
+async function readSkillIfExists(path: string): Promise<Skill | null> {
+  try {
+    return validateSkill(JSON.parse(await readFile(path, 'utf8')) as unknown);
+  } catch (err) {
+    if (isNotFoundError(err)) return null;
+    throw err;
+  }
 }
 
 function parsePageNameMap(json: string): Record<string, string> {
@@ -58,4 +69,8 @@ function parsePageNameMap(json: string): Record<string, string> {
     }
   }
   return input as Record<string, string>;
+}
+
+function isNotFoundError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOENT';
 }

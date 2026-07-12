@@ -18,8 +18,15 @@ export {
   type GeneratePageObjectOptions,
 } from './generate.js';
 export {
+  buildNavigationGraph,
+  findNavigationRoute,
+  type NavigationEdge,
+  type NavigationGraph,
+} from './graph.js';
+export {
   computeStructureHash,
   learnSkillsFromRecording,
+  mergeLearnedSkill,
   parseRecordingJsonl,
   type LearnSkillsOptions,
   type LearnSkillsResult,

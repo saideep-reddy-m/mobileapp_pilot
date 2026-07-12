@@ -94,3 +94,78 @@ test('runSkillsLearn writes skill json files from a recorder jsonl', async () =>
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('runSkillsLearn merges into existing skill json files', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mywright-cli-learn-merge-'));
+  try {
+    const outDir = join(dir, 'skills');
+    const recordingPath = join(dir, 'recording.jsonl');
+    const pagesPath = join(dir, 'pages.json');
+    const searchResultsTree = [node('Window', {
+      children: [
+        node('NavigationBar', { label: 'laptop results' }),
+        node('Table', { children: [node('Cell', { label: 'MacBook Pro' })] }),
+      ],
+    })];
+    const productDetailTree = [node('Window', {
+      children: [node('NavigationBar', { label: 'MacBook Pro' })],
+    })];
+    const step: RecordedStepInput = {
+      sequence: 0,
+      timestamp: '2026-07-12T00:00:00.000Z',
+      action: { type: 'tap', x: 10, y: 20 },
+      target: {
+        node: { type: 'Cell', label: 'MacBook Pro', bounds: { x: 0, y: 0, width: 390, height: 120 } },
+        locator: { kind: 'testId', value: 'product-card-123' },
+      },
+      before: { screenshot: '', screen: { width: 390, height: 844, scale: 3 }, tree: searchResultsTree },
+      after: { screenshot: '', screen: { width: 390, height: 844, scale: 3 }, tree: productDetailTree },
+    };
+
+    await mkdir(outDir, { recursive: true });
+    await writeFile(join(outDir, 'search-results.skill.json'), JSON.stringify({
+      app: 'com.bestbuy.buyphone',
+      page: 'search-results',
+      version: 2,
+      signature: { textAnchors: ['results'], structureHash: 'old-hash' },
+      elements: {
+        productCard123TestId: {
+          chain: [{ kind: 'role', value: 'listitem', name: 'MacBook Pro' }],
+        },
+        sortButton: {
+          chain: [{ kind: 'text', value: 'Sort' }],
+        },
+      },
+      provenance: { recordings: ['rec-old'], visits: 3 },
+    }, null, 2), 'utf8');
+    await writeFile(recordingPath, `${JSON.stringify(step)}\n`, 'utf8');
+    await writeFile(pagesPath, JSON.stringify({
+      [computeStructureHash(searchResultsTree)]: 'search-results',
+      [computeStructureHash(productDetailTree)]: 'product-detail',
+    }), 'utf8');
+
+    await runSkillsLearn({
+      app: 'com.bestbuy.buyphone',
+      recordingId: 'rec-new',
+      recordingPath,
+      pageNamesPath: pagesPath,
+      outDir,
+    });
+
+    const skill = JSON.parse(await readFile(join(outDir, 'search-results.skill.json'), 'utf8')) as {
+      version: number
+      elements: Record<string, { chain: unknown[] }>
+      provenance: { recordings: string[]; visits: number }
+    };
+
+    expect(skill.version).toBe(3);
+    expect(skill.elements.productCard123TestId.chain).toEqual([
+      { kind: 'testId', value: 'product-card-123' },
+      { kind: 'role', value: 'listitem', name: 'MacBook Pro' },
+    ]);
+    expect(skill.elements.sortButton.chain).toEqual([{ kind: 'text', value: 'Sort' }]);
+    expect(skill.provenance).toEqual({ recordings: ['rec-old', 'rec-new'], visits: 4 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

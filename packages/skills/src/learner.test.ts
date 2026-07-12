@@ -3,9 +3,11 @@ import type { ViewNode } from '@mywright/protocol';
 import {
   computeStructureHash,
   learnSkillsFromRecording,
+  mergeLearnedSkill,
   parseRecordingJsonl,
   validateSkill,
   type RecordedStepInput,
+  type Skill,
 } from './index.js';
 
 function node(type: string, overrides: Partial<ViewNode> = {}): ViewNode {
@@ -104,4 +106,83 @@ test('learnSkillsFromRecording mines page elements and tap transitions from reco
     transitionsTo: 'product-detail',
   });
   expect(skill.provenance).toEqual({ recordings: ['rec-1'], visits: 1 });
+});
+
+test('mergeLearnedSkill keeps old locators as fallbacks and appends new learned actions', () => {
+  const existing: Skill = {
+    app: 'com.bestbuy.buyphone',
+    page: 'search-results',
+    version: 2,
+    signature: {
+      textAnchors: ['results', 'Sort'],
+      structureHash: 'old-hash',
+    },
+    elements: {
+      macBookProListitem: {
+        chain: [{ kind: 'role', value: 'listitem', name: 'MacBook Pro' }],
+        stability: 0.8,
+        lastSeen: '2026-07-11',
+      },
+      sortButton: {
+        chain: [{ kind: 'text', value: 'Sort' }],
+      },
+    },
+    actions: {
+      applySort: { steps: [{ tap: 'sortButton' }] },
+    },
+    provenance: {
+      recordings: ['rec-old'],
+      visits: 4,
+    },
+  };
+  const learned: Skill = {
+    app: 'com.bestbuy.buyphone',
+    page: 'search-results',
+    version: 1,
+    signature: {
+      structureHash: 'new-hash',
+    },
+    elements: {
+      macBookProListitem: {
+        chain: [{ kind: 'testId', value: 'product-card-123' }],
+        stability: 1,
+        lastSeen: '2026-07-12',
+      },
+    },
+    actions: {
+      tapMacBookProListitem: {
+        steps: [{ tap: 'macBookProListitem' }],
+        transitionsTo: 'product-detail',
+      },
+    },
+    provenance: {
+      recordings: ['rec-new'],
+      visits: 1,
+    },
+  };
+
+  const merged = validateSkill(mergeLearnedSkill(existing, learned));
+
+  expect(merged.version).toBe(3);
+  expect(merged.signature).toEqual({
+    textAnchors: ['results', 'Sort'],
+    structureHash: 'new-hash',
+  });
+  expect(merged.elements.macBookProListitem.chain).toEqual([
+    { kind: 'testId', value: 'product-card-123' },
+    { kind: 'role', value: 'listitem', name: 'MacBook Pro' },
+  ]);
+  expect(merged.elements.macBookProListitem.lastSeen).toBe('2026-07-12');
+  expect(merged.elements.sortButton.chain).toEqual([{ kind: 'text', value: 'Sort' }]);
+  expect(merged.actions).toEqual({
+    applySort: { steps: [{ tap: 'sortButton' }] },
+    tapMacBookProListitem: {
+      steps: [{ tap: 'macBookProListitem' }],
+      transitionsTo: 'product-detail',
+    },
+  });
+  expect(merged.provenance).toEqual({
+    recordings: ['rec-old', 'rec-new'],
+    visits: 5,
+  });
 });

@@ -83,6 +83,41 @@ export function learnSkillsFromRecording(options: LearnSkillsOptions): LearnSkil
   };
 }
 
+export function mergeLearnedSkill(existing: Skill, learned: Skill): Skill {
+  if (existing.app !== learned.app || existing.page !== learned.page) {
+    throw new Error(`Cannot merge skill ${learned.app}/${learned.page} into ${existing.app}/${existing.page}`);
+  }
+
+  const elements: Skill['elements'] = { ...existing.elements };
+  for (const [name, learnedElement] of Object.entries(learned.elements)) {
+    const existingElement = elements[name];
+    if (!existingElement) {
+      elements[name] = learnedElement;
+      continue;
+    }
+    elements[name] = {
+      ...existingElement,
+      ...learnedElement,
+      chain: mergeSelectorChains(learnedElement.chain, existingElement.chain),
+    };
+  }
+
+  return {
+    ...existing,
+    version: existing.version + 1,
+    signature: {
+      ...existing.signature,
+      ...learned.signature,
+    },
+    elements,
+    actions: mergeActions(existing.actions, learned.actions),
+    provenance: {
+      recordings: mergeStrings(existing.provenance?.recordings ?? [], learned.provenance?.recordings ?? []),
+      visits: (existing.provenance?.visits ?? 0) + (learned.provenance?.visits ?? 0),
+    },
+  };
+}
+
 function getPageAccumulator(pages: Map<string, PageAccumulator>, hash: string, page: string): PageAccumulator {
   let accumulator = pages.get(hash);
   if (!accumulator) {
@@ -141,6 +176,29 @@ function structureNode(node: ViewNode, depth: number): unknown {
     value: node.value,
     children: depth >= 1 ? [] : node.children.map((child) => structureNode(child, depth + 1)),
   };
+}
+
+function mergeActions(existing: Skill['actions'], learned: Skill['actions']): Skill['actions'] {
+  const merged = { ...(existing ?? {}), ...(learned ?? {}) };
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+function mergeSelectorChains(learned: ElementSelector[], existing: ElementSelector[]): ElementSelector[] {
+  const merged: ElementSelector[] = [];
+  for (const selector of [...learned, ...existing]) {
+    if (!merged.some((candidate) => sameSelector(candidate, selector))) {
+      merged.push(selector);
+    }
+  }
+  return merged;
+}
+
+function sameSelector(a: ElementSelector, b: ElementSelector): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function mergeStrings(existing: string[], learned: string[]): string[] {
+  return [...new Set([...existing, ...learned])];
 }
 
 function elementNameFromSelector(selector: ElementSelector): string {
