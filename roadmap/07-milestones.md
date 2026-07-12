@@ -9,7 +9,7 @@ folding what was *learned* back into the affected chapters (see [README](README.
 | 1 | **First useful version** (hand-written, no skills): search "laptop" → PLP sponsored detection → PDP detection → artifacts. Port of the Maps test. | 0 | 1 day | 🔶 |
 | 2 | **Skill schema + runtime** (`@mywright/skills`: schema, SkillPage, chain resolution) | — | 3–4 days | ✅ |
 | 3 | **Recorder** (inspector record mode: tap-through capture → recording.jsonl) | 2 | 4–5 days | ✅ |
-| 4 | **Learner + generator** (segmentation, mining, merge, page-object emission, naming UI) | 3 | 5–7 days | ⬜ |
+| 4 | **Learner + generator** (segmentation, mining, merge, page-object emission, naming UI) | 3 | 5–7 days | 🔶 |
 | 5 | **Best Buy skills recorded**; rewrite milestone-1 test on skills; add home/cart/store | 4 | 2 days | ⬜ |
 | 6 | **Analytics fixture** (mitmproxy; pivot to debug console if cert-pinned) | 1 | 2–4 days | ⬜ |
 | 7 | **Self-healing loop** (`skills doctor`, drift reports, re-record prompts) | 5 | 3 days | ⬜ |
@@ -52,5 +52,12 @@ workflow.
 controls, mirrored screenshot tap-through, type and swipe controls, and a JSONL review
 plus download workflow. A browser-level inspector UI test covers the record flow against
 mocked device APIs.
+
+2026-07-12 Milestone 4 note: learner work has started with an offline recording-to-skill
+slice. `@mywright/skills` can parse recorder JSONL, compute page structure hashes, mine
+tap targets and transition actions into valid skill JSON, and `mywright skills learn`
+writes those `.skill.json` files from a recording plus a hash-to-page-name map. Remaining
+Milestone 4 work: richer segmentation/action merging, review UI naming/renaming, skill
+merge into existing files, and navigation graph helpers.
 
 Next: [08 — Risks](08-risks.md)

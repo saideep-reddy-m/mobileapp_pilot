@@ -13,7 +13,7 @@ import { MobilecliDriver, DEFAULT_URL, resolveMobilecliBinary } from '@mywright/
 import { ensureMobilecliReachable } from './server.js';
 import { loadConfig } from './config.js';
 import { gatherChecks, renderTerminal, renderJSON } from './commands/doctor.js';
-import { runSkillsBuild } from './commands/skills.js';
+import { runSkillsBuild, runSkillsLearn } from './commands/skills.js';
 import { brandReport } from './reporter.js';
 import { telemetry } from './telemetry.js';
 
@@ -315,6 +315,27 @@ skills
   .option('--out <dir>', 'directory for generated page objects', 'skills/generated')
   .action(async (opts: { in: string; out: string }) => {
     const messages = await runSkillsBuild({ inDir: resolve(process.cwd(), opts.in), outDir: resolve(process.cwd(), opts.out) });
+    for (const message of messages) {
+      console.log(message);
+    }
+  });
+
+skills
+  .command('learn')
+  .description('learn skill json files from an inspector recording.jsonl')
+  .requiredOption('--app <bundleId>', 'app bundle id or package name for generated skills')
+  .requiredOption('--recording <file>', 'inspector recording.jsonl file')
+  .requiredOption('--pages <file>', 'JSON object mapping structure hashes to page names')
+  .option('--recording-id <id>', 'recording id for skill provenance')
+  .option('--out <dir>', 'directory for generated skill files', 'skills')
+  .action(async (opts: { app: string; recording: string; pages: string; recordingId?: string; out: string }) => {
+    const messages = await runSkillsLearn({
+      app: opts.app,
+      recordingId: opts.recordingId ?? 'recording',
+      recordingPath: resolve(process.cwd(), opts.recording),
+      pageNamesPath: resolve(process.cwd(), opts.pages),
+      outDir: resolve(process.cwd(), opts.out),
+    });
     for (const message of messages) {
       console.log(message);
     }

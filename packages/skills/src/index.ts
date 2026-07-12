@@ -18,6 +18,17 @@ export {
   type GeneratePageObjectOptions,
 } from './generate.js';
 export {
+  computeStructureHash,
+  learnSkillsFromRecording,
+  parseRecordingJsonl,
+  type LearnSkillsOptions,
+  type LearnSkillsResult,
+  type RecordedActionInput,
+  type RecordedSnapshotInput,
+  type RecordedStepInput,
+  type RecordedTargetInput,
+} from './learner.js';
+export {
   SkillLocator,
   SkillPage,
   SkillPageError,
