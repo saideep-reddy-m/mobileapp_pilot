@@ -6,7 +6,7 @@ folding what was *learned* back into the affected chapters (see [README](README.
 | # | Milestone | Depends on | Effort | Status |
 |---|---|---|---|---|
 | 0 | **Spike:** mobilecli + real iPhone + Best Buy — confirm `getViewHierarchy()` sees the app; check for webview-opaque regions | — | ½ day | 🔶 |
-| 1 | **First useful version** (hand-written, no skills): search "laptop" → PLP sponsored detection → PDP detection → artifacts. Port of the Maps test. | 0 | 1 day | ⬜ |
+| 1 | **First useful version** (hand-written, no skills): search "laptop" → PLP sponsored detection → PDP detection → artifacts. Port of the Maps test. | 0 | 1 day | 🔶 |
 | 2 | **Skill schema + runtime** (`@mywright/skills`: schema, SkillPage, chain resolution) | — | 3–4 days | ⬜ |
 | 3 | **Recorder** (inspector record mode: tap-through capture → recording.jsonl) | 2 | 4–5 days | ⬜ |
 | 4 | **Learner + generator** (segmentation, mining, merge, page-object emission, naming UI) | 3 | 5–7 days | ⬜ |
@@ -19,5 +19,11 @@ folding what was *learned* back into the affected chapters (see [README](README.
 Milestone 1 delivers value in ~1.5 days; everything after compounds it. Milestone 8 is
 where skills pay off: adding a search term is one line in a data table, not a new test.
 Milestone 9 is where maintenance stops being manual.
+
+2026-07-12 note: Milestone 1 has started with a simulator-safe Safari fallback:
+`e2e/src/ios/bestbuy-web-plp-ads.test.ts` opens BestBuy.com laptop search results,
+captures `Sponsored` PLP placements, and attaches screenshot/tree/placement records.
+This does not close Milestone 1 for the native Best Buy app; that still depends on
+Milestone 0 real-device mobilecli enumeration.
 
 Next: [08 — Risks](08-risks.md)
