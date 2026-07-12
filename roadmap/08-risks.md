@@ -12,4 +12,18 @@ silently deleted.
 | 5 | **No stable IDs** (no app source): chains bottom out at label/text strategies more often. | Fragile pages | Stability scores identify fragile pages; OCR fallback as last resort (post-v1) | 🟡 designed-for |
 | 6 | **Learner produces noisy skills** (over-segmented pages, junk elements) early on. | Skill review burden | Human naming/approval gate in the review UI; provenance kept so bad merges are revertible | 🟡 designed-for |
 
+## Current spike evidence
+
+- 2026-07-12: `xcrun devicectl list devices` sees a paired real device:
+  `A`, `iPhone 16 Plus`, identifier `3E41DD4F-C808-5D06-9727-D626EB7806B0`,
+  state `available (paired)`.
+- 2026-07-12: `mobilecli devices --include-offline` returns only simulators
+  (`iPhone 17`, `iPhone 17 Pro`) and does not list the paired real device.
+- 2026-07-12: `mobilecli agent status --device 3E41DD4F-C808-5D06-9727-D626EB7806B0`
+  returns `device not found`.
+
+Milestone 0 remains open until mobilecli can enumerate and install/verify the agent on
+the paired iPhone, then `e2e/src/ios/bestbuy-real-device-spike.test.ts` can confirm the
+Best Buy app tree and any opaque WebView regions.
+
 Next: [09 — Future architecture](09-future-architecture.md)
