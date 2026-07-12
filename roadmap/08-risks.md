@@ -11,6 +11,7 @@ silently deleted.
 | 4 | **Third-party app churn** — Best Buy ships weekly. | Constant selector breakage | This is exactly what locator chains + drift reports + cheap re-recording are designed to absorb. It's the justification for building skills at all, not a reason to avoid them. | 🟡 designed-for |
 | 5 | **No stable IDs** (no app source): chains bottom out at label/text strategies more often. | Fragile pages | Stability scores identify fragile pages; OCR fallback as last resort (post-v1) | 🟡 designed-for |
 | 6 | **Learner produces noisy skills** (over-segmented pages, junk elements) early on. | Skill review burden | Human naming/approval gate in the review UI; provenance kept so bad merges are revertible | 🟡 designed-for |
+| 7 | **Simulator Safari cannot load BestBuy.com PDPs** — PLP pages load and expose sponsored placements, but PDP URLs and PLP product taps hit Safari's `network connection was lost` page. | Blocks simulator fallback PDP ad capture | Keep the PDP spec gated by `BESTBUY_WEB_PDP_CAPTURE=1`; repair by validating PDP load on real device/native app first, then re-enable the spec once Safari or app navigation reaches PDP content. | 🔴 open |
 
 ## Current spike evidence
 
@@ -21,6 +22,10 @@ silently deleted.
   (`iPhone 17`, `iPhone 17 Pro`) and does not list the paired real device.
 - 2026-07-12: `mobilecli agent status --device 3E41DD4F-C808-5D06-9727-D626EB7806B0`
   returns `device not found`.
+- 2026-07-12: simulator Safari can open the BestBuy.com laptop PLP and expose
+  `Sponsored` nodes, but direct BestBuy.com PDP URLs and product-title taps from the PLP
+  both land on Safari's `network connection was lost` page. The disabled
+  `e2e/src/ios/bestbuy-web-pdp-ads.test.ts` spec captures the intended repair target.
 
 Milestone 0 remains open until mobilecli can enumerate and install/verify the agent on
 the paired iPhone, then `e2e/src/ios/bestbuy-real-device-spike.test.ts` can confirm the

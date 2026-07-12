@@ -26,4 +26,11 @@ captures `Sponsored` PLP placements, and attaches screenshot/tree/placement reco
 This does not close Milestone 1 for the native Best Buy app; that still depends on
 Milestone 0 real-device mobilecli enumeration.
 
+2026-07-12 PDP note: PDP capture is specified in
+`e2e/src/ios/bestbuy-web-pdp-ads.test.ts`, but it is gated behind
+`BESTBUY_WEB_PDP_CAPTURE=1` because simulator Safari currently fails BestBuy.com PDP
+loads with `network connection was lost`. Evidence checked: direct `.p?skuId=` URLs
+and PLP product-title taps both route to the Safari error page, while the PLP itself
+continues to load and expose sponsored placements.
+
 Next: [08 — Risks](08-risks.md)
