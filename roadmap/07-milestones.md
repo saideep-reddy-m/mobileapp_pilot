@@ -8,7 +8,7 @@ folding what was *learned* back into the affected chapters (see [README](README.
 | 0 | **Spike:** mobilecli + real iPhone + Best Buy — confirm `getViewHierarchy()` sees the app; check for webview-opaque regions | — | ½ day | 🔶 |
 | 1 | **First useful version** (hand-written, no skills): search "laptop" → PLP sponsored detection → PDP detection → artifacts. Port of the Maps test. | 0 | 1 day | 🔶 |
 | 2 | **Skill schema + runtime** (`@mywright/skills`: schema, SkillPage, chain resolution) | — | 3–4 days | ✅ |
-| 3 | **Recorder** (inspector record mode: tap-through capture → recording.jsonl) | 2 | 4–5 days | ⬜ |
+| 3 | **Recorder** (inspector record mode: tap-through capture → recording.jsonl) | 2 | 4–5 days | 🔶 |
 | 4 | **Learner + generator** (segmentation, mining, merge, page-object emission, naming UI) | 3 | 5–7 days | ⬜ |
 | 5 | **Best Buy skills recorded**; rewrite milestone-1 test on skills; add home/cart/store | 4 | 2 days | ⬜ |
 | 6 | **Analytics fixture** (mitmproxy; pivot to debug console if cert-pinned) | 1 | 2–4 days | ⬜ |
@@ -40,5 +40,12 @@ The generator, CLI command, and fixture integration were tracked as the final sl
 
 2026-07-12 Milestone 2 completion note: generated typed page objects, `mywright skills
 build`, and the `skillPage` test fixture integration are now implemented and verified.
+
+2026-07-12 Milestone 3 note: recorder work has started in the inspector API. The first
+slice adds serialized input forwarding (`/api/input/tap|type|swipe`) and recording
+session endpoints (`/api/record/start|event|stop`) that capture before/after screenshots,
+view trees, hit-tested target locators, and JSONL-ready recorded steps. Remaining
+Milestone 3 work: browser UI controls for record mode, mirrored tap/type/swipe UX, and
+review/export workflow.
 
 Next: [08 — Risks](08-risks.md)

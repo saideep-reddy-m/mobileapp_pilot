@@ -123,6 +123,14 @@ export class DeviceManager {
    * Returns false if an inspect is already in flight or a device switch is in progress.
    */
   beginInspect(): boolean {
+    return this.beginDeviceOperation();
+  }
+
+  /**
+   * Mark the start of any device operation that must not overlap with inspect/input/recording.
+   * Returns false if another operation is already in flight or a device switch is in progress.
+   */
+  beginDeviceOperation(): boolean {
     if (this.#inspectInFlight || this.#selecting) return false;
     this.#inspectInFlight = true;
     return true;
@@ -130,6 +138,11 @@ export class DeviceManager {
 
   /** Clear the inspect-in-flight flag set by beginInspect(). */
   endInspect(): void {
+    this.endDeviceOperation();
+  }
+
+  /** Clear the in-flight device operation flag. */
+  endDeviceOperation(): void {
     this.#inspectInFlight = false;
   }
 

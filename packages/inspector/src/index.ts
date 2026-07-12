@@ -5,7 +5,9 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { DeviceManager, type MobilewrightLauncher } from './lib/device-manager.js';
 import { createDevicesRouter } from './routes/devices.js';
+import { createInputRouter } from './routes/input.js';
 import { createInspectRouter } from './routes/inspect.js';
+import { createRecordRouter } from './routes/record.js';
 
 export type { MobilewrightLauncher };
 
@@ -43,6 +45,8 @@ export async function start({ ios, android, port = 4621 }: InspectorOptions): Pr
   const deviceManager = new DeviceManager({ ios, android });
   app.use('/api/devices', createDevicesRouter(deviceManager));
   app.use('/api', createInspectRouter(deviceManager));
+  app.use('/api/input', createInputRouter(deviceManager));
+  app.use('/api/record', createRecordRouter(deviceManager));
 
   // 4-argument signature is required by Express to treat this as an error handler
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

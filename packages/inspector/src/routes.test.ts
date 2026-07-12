@@ -4,7 +4,9 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { DeviceManager } from './lib/device-manager.js';
 import { createDevicesRouter } from './routes/devices.js';
+import { createInputRouter } from './routes/input.js';
 import { createInspectRouter } from './routes/inspect.js';
+import { createRecordRouter } from './routes/record.js';
 
 // ---- minimal HTTP helpers ----
 
@@ -52,6 +54,8 @@ function buildApp(dm: DeviceManager) {
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/devices', createDevicesRouter(dm));
   app.use('/api', createInspectRouter(dm));
+  app.use('/api/input', createInputRouter(dm));
+  app.use('/api/record', createRecordRouter(dm, { settleMs: 0 }));
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(500).json({ error: err.message });
   });
@@ -207,5 +211,131 @@ test.describe('GET /api/inspect — inspect already in progress', () => {
   test('returns 503 when inspect is already in flight', async () => {
     const { status } = await get(`${base}/api/inspect`);
     expect(status).toBe(503);
+  });
+});
+
+// ---- POST /api/input/tap ----
+
+test.describe('POST /api/input/tap', () => {
+  let server: http.Server;
+  let base: string;
+  const tapCalls: Array<[number, number]> = [];
+
+  test.beforeAll(async () => {
+    const dm = new DeviceManager({
+      ios: {
+        devices: async () => [{ id: 'sim-1', name: 'iPhone 15' } as never],
+        launch: async () => ({
+          screen: {
+            tap: async (x: number, y: number) => { tapCalls.push([x, y]); },
+          },
+          close: async () => {},
+        }) as never,
+      },
+      android: { devices: async () => [], launch: async () => { throw new Error(); } },
+    })
+    ;({ server, base } = await startServer(dm));
+    await dm.select('sim-1', 'ios');
+  });
+
+  test.afterAll(() => new Promise<void>(resolve => server.close(() => resolve())));
+
+  test('forwards tap coordinates to the active device', async () => {
+    const { status, body } = await post(`${base}/api/input/tap`, { x: 12, y: 34 });
+
+    expect(status).toBe(200);
+    expect((body as { ok: boolean }).ok).toBe(true);
+    expect(tapCalls).toEqual([[12, 34]]);
+  });
+});
+
+// ---- POST /api/record/start|event|stop ----
+
+test.describe('POST /api/record', () => {
+  let server: http.Server;
+  let base: string;
+  const beforeTree = [
+    {
+      type: 'Window',
+      isVisible: true,
+      isEnabled: true,
+      bounds: { x: 0, y: 0, width: 390, height: 844 },
+      children: [
+        {
+          type: 'Button',
+          label: 'Open product',
+          isVisible: true,
+          isEnabled: true,
+          bounds: { x: 10, y: 20, width: 120, height: 44 },
+          children: [],
+        },
+      ],
+    },
+  ];
+  const afterTree = [
+    {
+      type: 'Window',
+      isVisible: true,
+      isEnabled: true,
+      bounds: { x: 0, y: 0, width: 390, height: 844 },
+      children: [
+        {
+          type: 'StaticText',
+          label: 'Product detail',
+          isVisible: true,
+          isEnabled: true,
+          bounds: { x: 10, y: 20, width: 140, height: 44 },
+          children: [],
+        },
+      ],
+    },
+  ];
+  const tapCalls: Array<[number, number]> = [];
+  let currentTree = beforeTree;
+
+  test.beforeAll(async () => {
+    const dm = new DeviceManager({
+      ios: {
+        devices: async () => [{ id: 'sim-1', name: 'iPhone 15' } as never],
+        launch: async () => ({
+          screen: {
+            screenshot: async () => Buffer.from(`shot-${tapCalls.length}`),
+            viewTree: async () => currentTree,
+            tap: async (x: number, y: number) => {
+              tapCalls.push([x, y]);
+              currentTree = afterTree;
+            },
+          },
+          screenSize: async () => ({ width: 390, height: 844, scale: 3 }),
+          close: async () => {},
+        }) as never,
+      },
+      android: { devices: async () => [], launch: async () => { throw new Error(); } },
+    })
+    ;({ server, base } = await startServer(dm));
+    await dm.select('sim-1', 'ios');
+  });
+
+  test.afterAll(() => new Promise<void>(resolve => server.close(() => resolve())));
+
+  test('records tap-through steps with before and after snapshots', async () => {
+    const started = await post(`${base}/api/record/start`, {});
+    expect(started.status).toBe(200);
+    expect((started.body as { recordingId: string }).recordingId).toBeTruthy();
+
+    const event = await post(`${base}/api/record/event`, { type: 'tap', x: 20, y: 30 });
+    expect(event.status).toBe(200);
+    const step = (event.body as { step: { action: { type: string }; target: { locator: { kind: string; value: string } | null }; before: { screenshot: string }; after: { screenshot: string } } }).step;
+    expect(step.action).toEqual({ type: 'tap', x: 20, y: 30 });
+    expect(step.target.locator).toEqual({ kind: 'role', value: 'button', name: 'Open product' });
+    expect(step.before.screenshot).toBe(Buffer.from('shot-0').toString('base64'));
+    expect(step.after.screenshot).toBe(Buffer.from('shot-1').toString('base64'));
+    expect(tapCalls).toEqual([[20, 30]]);
+
+    const stopped = await post(`${base}/api/record/stop`, {});
+    expect(stopped.status).toBe(200);
+    const body = stopped.body as { steps: unknown[]; jsonl: string };
+    expect(body.steps).toHaveLength(1);
+    expect(JSON.parse(body.jsonl).action).toEqual({ type: 'tap', x: 20, y: 30 });
   });
 });
