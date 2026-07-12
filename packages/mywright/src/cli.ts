@@ -13,7 +13,7 @@ import { MobilecliDriver, DEFAULT_URL, resolveMobilecliBinary } from '@mywright/
 import { ensureMobilecliReachable } from './server.js';
 import { loadConfig } from './config.js';
 import { gatherChecks, renderTerminal, renderJSON } from './commands/doctor.js';
-import { runSkillsBuild, runSkillsLearn } from './commands/skills.js';
+import { runSkillsBuild, runSkillsLearn, runSkillsReview } from './commands/skills.js';
 import { brandReport } from './reporter.js';
 import { telemetry } from './telemetry.js';
 
@@ -315,6 +315,21 @@ skills
   .option('--out <dir>', 'directory for generated page objects', 'skills/generated')
   .action(async (opts: { in: string; out: string }) => {
     const messages = await runSkillsBuild({ inDir: resolve(process.cwd(), opts.in), outDir: resolve(process.cwd(), opts.out) });
+    for (const message of messages) {
+      console.log(message);
+    }
+  });
+
+skills
+  .command('review')
+  .description('create editable page-name suggestions from an inspector recording.jsonl')
+  .requiredOption('--recording <file>', 'inspector recording.jsonl file')
+  .option('--out <file>', 'review JSON file to write', 'pages.review.json')
+  .action(async (opts: { recording: string; out: string }) => {
+    const messages = await runSkillsReview({
+      recordingPath: resolve(process.cwd(), opts.recording),
+      outPath: resolve(process.cwd(), opts.out),
+    });
     for (const message of messages) {
       console.log(message);
     }

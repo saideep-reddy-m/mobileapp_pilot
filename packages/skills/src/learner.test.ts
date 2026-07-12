@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { ViewNode } from '@mywright/protocol';
 import {
   computeStructureHash,
+  createLearningReview,
   learnSkillsFromRecording,
   mergeLearnedSkill,
   parseRecordingJsonl,
@@ -106,6 +107,34 @@ test('learnSkillsFromRecording mines page elements and tap transitions from reco
     transitionsTo: 'product-detail',
   });
   expect(skill.provenance).toEqual({ recordings: ['rec-1'], visits: 1 });
+});
+
+test('createLearningReview suggests editable page names from recorded trees', () => {
+  const searchResultsHash = computeStructureHash(searchResultsTree);
+  const productDetailHash = computeStructureHash(productDetailTree);
+
+  const review = createLearningReview([recordedStep]);
+
+  expect(review.pageNameByStructureHash).toEqual({
+    [searchResultsHash]: 'laptop-results',
+    [productDetailHash]: 'macbook-pro',
+  });
+  expect(review.pages).toEqual([
+    {
+      structureHash: searchResultsHash,
+      suggestedName: 'laptop-results',
+      visits: 1,
+      firstSeenSequence: 0,
+      textAnchors: ['laptop results'],
+    },
+    {
+      structureHash: productDetailHash,
+      suggestedName: 'macbook-pro',
+      visits: 1,
+      firstSeenSequence: 0,
+      textAnchors: ['MacBook Pro', 'Add to Cart'],
+    },
+  ]);
 });
 
 test('mergeLearnedSkill keeps old locators as fallbacks and appends new learned actions', () => {

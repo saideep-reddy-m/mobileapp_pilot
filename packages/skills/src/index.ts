@@ -25,9 +25,12 @@ export {
 } from './graph.js';
 export {
   computeStructureHash,
+  createLearningReview,
   learnSkillsFromRecording,
   mergeLearnedSkill,
   parseRecordingJsonl,
+  type LearningReview,
+  type LearningReviewPage,
   type LearnSkillsOptions,
   type LearnSkillsResult,
   type RecordedActionInput,

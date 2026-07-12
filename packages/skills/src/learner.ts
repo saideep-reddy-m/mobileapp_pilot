@@ -39,6 +39,19 @@ export interface LearnSkillsResult {
   unmappedStructureHashes: string[]
 }
 
+export interface LearningReviewPage {
+  structureHash: string
+  suggestedName: string
+  visits: number
+  firstSeenSequence: number
+  textAnchors: string[]
+}
+
+export interface LearningReview {
+  pages: LearningReviewPage[]
+  pageNameByStructureHash: Record<string, string>
+}
+
 interface PageAccumulator {
   hash: string
   page: string
@@ -83,6 +96,23 @@ export function learnSkillsFromRecording(options: LearnSkillsOptions): LearnSkil
   };
 }
 
+export function createLearningReview(steps: RecordedStepInput[]): LearningReview {
+  const pages = new Map<string, LearningReviewPage>();
+
+  for (const step of steps) {
+    addReviewSnapshot(pages, step.before.tree, step.sequence);
+    addReviewSnapshot(pages, step.after.tree, step.sequence);
+  }
+
+  const orderedPages = [...pages.values()].sort((a, b) => a.firstSeenSequence - b.firstSeenSequence);
+  return {
+    pages: orderedPages,
+    pageNameByStructureHash: Object.fromEntries(
+      orderedPages.map((page) => [page.structureHash, page.suggestedName]),
+    ),
+  };
+}
+
 export function mergeLearnedSkill(existing: Skill, learned: Skill): Skill {
   if (existing.app !== learned.app || existing.page !== learned.page) {
     throw new Error(`Cannot merge skill ${learned.app}/${learned.page} into ${existing.app}/${existing.page}`);
@@ -116,6 +146,24 @@ export function mergeLearnedSkill(existing: Skill, learned: Skill): Skill {
       visits: (existing.provenance?.visits ?? 0) + (learned.provenance?.visits ?? 0),
     },
   };
+}
+
+function addReviewSnapshot(pages: Map<string, LearningReviewPage>, tree: ViewNode[], sequence: number): void {
+  const structureHash = computeStructureHash(tree);
+  const existing = pages.get(structureHash);
+  if (existing) {
+    existing.visits += 1;
+    return;
+  }
+
+  const textAnchors = extractTextAnchors(tree);
+  pages.set(structureHash, {
+    structureHash,
+    suggestedName: slugify(textAnchors[0] ?? `page ${pages.size + 1}`),
+    visits: 1,
+    firstSeenSequence: sequence,
+    textAnchors,
+  });
 }
 
 function getPageAccumulator(pages: Map<string, PageAccumulator>, hash: string, page: string): PageAccumulator {
@@ -176,6 +224,37 @@ function structureNode(node: ViewNode, depth: number): unknown {
     value: node.value,
     children: depth >= 1 ? [] : node.children.map((child) => structureNode(child, depth + 1)),
   };
+}
+
+function extractTextAnchors(tree: ViewNode[]): string[] {
+  const anchors: string[] = [];
+  function walk(nodes: ViewNode[], depth: number): void {
+    for (const node of nodes) {
+      const text = node.label ?? node.text ?? (node.value != null ? String(node.value) : undefined);
+      if (text && isAnchorNode(node, depth) && !anchors.includes(text)) {
+        anchors.push(text);
+      }
+      if (depth < 2) walk(node.children, depth + 1);
+    }
+  }
+  walk(tree, 0);
+  return anchors.slice(0, 5);
+}
+
+function isAnchorNode(node: ViewNode, depth: number): boolean {
+  const type = node.type.toLowerCase();
+  if (type.includes('navigation') || type.includes('toolbar') || type.includes('header')) return true;
+  if (type.includes('button')) return true;
+  return depth <= 1 && (type.includes('title') || type.includes('statictext') || type.includes('textview'));
+}
+
+function slugify(value: string): string {
+  const slug = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'page';
 }
 
 function mergeActions(existing: Skill['actions'], learned: Skill['actions']): Skill['actions'] {

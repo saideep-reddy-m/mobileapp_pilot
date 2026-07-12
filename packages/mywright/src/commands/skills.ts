@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { buildSkillPages, learnSkillsFromRecording, mergeLearnedSkill, parseRecordingJsonl, validateSkill, type Skill } from '@mywright/skills';
+import { dirname, join } from 'node:path';
+import { buildSkillPages, createLearningReview, learnSkillsFromRecording, mergeLearnedSkill, parseRecordingJsonl, validateSkill, type Skill } from '@mywright/skills';
 
 export interface SkillsBuildOptions {
   inDir: string;
@@ -15,9 +15,22 @@ export interface SkillsLearnOptions {
   outDir: string;
 }
 
+export interface SkillsReviewOptions {
+  recordingPath: string;
+  outPath: string;
+}
+
 export async function runSkillsBuild(options: SkillsBuildOptions): Promise<string[]> {
   const result = await buildSkillPages(options);
   return result.files.map((file) => `generated ${file}`);
+}
+
+export async function runSkillsReview(options: SkillsReviewOptions): Promise<string[]> {
+  const recordingJsonl = await readFile(options.recordingPath, 'utf8');
+  const review = createLearningReview(parseRecordingJsonl(recordingJsonl));
+  await mkdir(dirname(options.outPath), { recursive: true });
+  await writeFile(options.outPath, `${JSON.stringify(review, null, 2)}\n`, 'utf8');
+  return [`review ${options.outPath}`];
 }
 
 export async function runSkillsLearn(options: SkillsLearnOptions): Promise<string[]> {
@@ -63,12 +76,20 @@ function parsePageNameMap(json: string): Record<string, string> {
   if (input == null || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('page names file must be a JSON object of structureHash -> pageName');
   }
-  for (const [hash, pageName] of Object.entries(input)) {
+  const record = input as Record<string, unknown>;
+  if (
+    record['pageNameByStructureHash'] != null &&
+    typeof record['pageNameByStructureHash'] === 'object' &&
+    !Array.isArray(record['pageNameByStructureHash'])
+  ) {
+    return parsePageNameMap(JSON.stringify(record['pageNameByStructureHash']));
+  }
+  for (const [hash, pageName] of Object.entries(record)) {
     if (typeof pageName !== 'string' || pageName.length === 0) {
       throw new Error(`page name for ${hash} must be a non-empty string`);
     }
   }
-  return input as Record<string, string>;
+  return record as Record<string, string>;
 }
 
 function isNotFoundError(err: unknown): boolean {

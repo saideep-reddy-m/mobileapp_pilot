@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { test, expect } from '@playwright/test';
 import type { ViewNode } from '@mywright/protocol';
 import { computeStructureHash, type RecordedStepInput } from '@mywright/skills';
-import { runSkillsBuild, runSkillsLearn } from './skills.js';
+import { runSkillsBuild, runSkillsLearn, runSkillsReview } from './skills.js';
 
 function node(type: string, overrides: Partial<ViewNode> = {}): ViewNode {
   return {
@@ -90,6 +90,92 @@ test('runSkillsLearn writes skill json files from a recorder jsonl', async () =>
 
     expect(messages).toEqual([`learned ${join(outDir, 'search-results.skill.json')}`]);
     expect(skill.page).toBe('search-results');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('runSkillsReview writes editable page-name suggestions for a recorder jsonl', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mywright-cli-review-'));
+  try {
+    const recordingPath = join(dir, 'recording.jsonl');
+    const reviewPath = join(dir, 'pages.review.json');
+    const searchResultsTree = [node('Window', {
+      children: [
+        node('NavigationBar', { label: 'laptop results' }),
+        node('Table', { children: [node('Cell', { label: 'MacBook Pro' })] }),
+      ],
+    })];
+    const productDetailTree = [node('Window', {
+      children: [node('NavigationBar', { label: 'MacBook Pro' })],
+    })];
+    const step: RecordedStepInput = {
+      sequence: 0,
+      timestamp: '2026-07-12T00:00:00.000Z',
+      action: { type: 'tap', x: 10, y: 20 },
+      target: {
+        node: { type: 'Cell', label: 'MacBook Pro', bounds: { x: 0, y: 0, width: 390, height: 120 } },
+        locator: { kind: 'role', value: 'listitem', name: 'MacBook Pro' },
+      },
+      before: { screenshot: '', screen: { width: 390, height: 844, scale: 3 }, tree: searchResultsTree },
+      after: { screenshot: '', screen: { width: 390, height: 844, scale: 3 }, tree: productDetailTree },
+    };
+
+    await writeFile(recordingPath, `${JSON.stringify(step)}\n`, 'utf8');
+
+    const messages = await runSkillsReview({ recordingPath, outPath: reviewPath });
+    const review = JSON.parse(await readFile(reviewPath, 'utf8')) as {
+      pageNameByStructureHash: Record<string, string>
+      pages: Array<{ suggestedName: string }>
+    };
+
+    expect(messages).toEqual([`review ${reviewPath}`]);
+    expect(review.pageNameByStructureHash).toEqual({
+      [computeStructureHash(searchResultsTree)]: 'laptop-results',
+      [computeStructureHash(productDetailTree)]: 'macbook-pro',
+    });
+    expect(review.pages.map((page) => page.suggestedName)).toEqual(['laptop-results', 'macbook-pro']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('runSkillsLearn accepts the review json emitted by runSkillsReview', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mywright-cli-review-learn-'));
+  try {
+    const outDir = join(dir, 'skills');
+    const recordingPath = join(dir, 'recording.jsonl');
+    const reviewPath = join(dir, 'pages.review.json');
+    const searchResultsTree = [node('Window', {
+      children: [node('NavigationBar', { label: 'laptop results' })],
+    })];
+    const productDetailTree = [node('Window', {
+      children: [node('NavigationBar', { label: 'MacBook Pro' })],
+    })];
+    const step: RecordedStepInput = {
+      sequence: 0,
+      timestamp: '2026-07-12T00:00:00.000Z',
+      action: { type: 'tap', x: 10, y: 20 },
+      target: {
+        node: { type: 'Cell', label: 'MacBook Pro', bounds: { x: 0, y: 0, width: 390, height: 120 } },
+        locator: { kind: 'role', value: 'listitem', name: 'MacBook Pro' },
+      },
+      before: { screenshot: '', screen: { width: 390, height: 844, scale: 3 }, tree: searchResultsTree },
+      after: { screenshot: '', screen: { width: 390, height: 844, scale: 3 }, tree: productDetailTree },
+    };
+
+    await writeFile(recordingPath, `${JSON.stringify(step)}\n`, 'utf8');
+    await runSkillsReview({ recordingPath, outPath: reviewPath });
+    await runSkillsLearn({
+      app: 'com.bestbuy.buyphone',
+      recordingId: 'rec-1',
+      recordingPath,
+      pageNamesPath: reviewPath,
+      outDir,
+    });
+
+    const skill = JSON.parse(await readFile(join(outDir, 'laptop-results.skill.json'), 'utf8')) as { page: string };
+    expect(skill.page).toBe('laptop-results');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
