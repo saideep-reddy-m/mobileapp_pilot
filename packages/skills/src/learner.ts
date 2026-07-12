@@ -32,6 +32,8 @@ export interface LearnSkillsOptions {
   recordingId: string
   steps: RecordedStepInput[]
   pageNameByStructureHash: Record<string, string>
+  elementNameByLocatorKey?: Record<string, string>
+  actionNameByElementName?: Record<string, string>
 }
 
 export interface LearnSkillsResult {
@@ -49,7 +51,25 @@ export interface LearningReviewPage {
 
 export interface LearningReview {
   pages: LearningReviewPage[]
+  elements: LearningReviewElement[]
+  actions: LearningReviewAction[]
   pageNameByStructureHash: Record<string, string>
+  elementNameByLocatorKey: Record<string, string>
+  actionNameByElementName: Record<string, string>
+}
+
+export interface LearningReviewElement {
+  locatorKey: string
+  locator: ElementSelector
+  suggestedName: string
+  firstSeenSequence: number
+}
+
+export interface LearningReviewAction {
+  elementName: string
+  suggestedName: string
+  fromStructureHash: string
+  toStructureHash?: string
 }
 
 interface PageAccumulator {
@@ -87,7 +107,7 @@ export function learnSkillsFromRecording(options: LearnSkillsOptions): LearnSkil
 
     const accumulator = getPageAccumulator(pages, beforeHash, page);
     accumulator.steps.push(step);
-    mineTapTarget(accumulator, step, options.pageNameByStructureHash);
+    mineTapTarget(accumulator, step, options);
   }
 
   return {
@@ -98,17 +118,30 @@ export function learnSkillsFromRecording(options: LearnSkillsOptions): LearnSkil
 
 export function createLearningReview(steps: RecordedStepInput[]): LearningReview {
   const pages = new Map<string, LearningReviewPage>();
+  const elements = new Map<string, LearningReviewElement>();
+  const actions = new Map<string, LearningReviewAction>();
 
   for (const step of steps) {
     addReviewSnapshot(pages, step.before.tree, step.sequence);
     addReviewSnapshot(pages, step.after.tree, step.sequence);
+    addReviewInteraction(elements, actions, step);
   }
 
   const orderedPages = [...pages.values()].sort((a, b) => a.firstSeenSequence - b.firstSeenSequence);
+  const orderedElements = [...elements.values()].sort((a, b) => a.firstSeenSequence - b.firstSeenSequence);
+  const orderedActions = [...actions.values()].sort((a, b) => a.elementName.localeCompare(b.elementName));
   return {
     pages: orderedPages,
+    elements: orderedElements,
+    actions: orderedActions,
     pageNameByStructureHash: Object.fromEntries(
       orderedPages.map((page) => [page.structureHash, page.suggestedName]),
+    ),
+    elementNameByLocatorKey: Object.fromEntries(
+      orderedElements.map((element) => [element.locatorKey, element.suggestedName]),
+    ),
+    actionNameByElementName: Object.fromEntries(
+      orderedActions.map((action) => [action.elementName, action.suggestedName]),
     ),
   };
 }
@@ -148,6 +181,23 @@ export function mergeLearnedSkill(existing: Skill, learned: Skill): Skill {
   };
 }
 
+export function locatorReviewKey(selector: ElementSelector): string {
+  switch (selector.kind) {
+    case 'role':
+      return `role:${selector.value}:${selector.name ?? ''}`;
+    case 'label':
+      return `label:${selector.value}`;
+    case 'text':
+      return `text:${selector.value}`;
+    case 'placeholder':
+      return `placeholder:${selector.value}`;
+    case 'testId':
+      return `testId:${selector.value}`;
+    case 'type':
+      return `type:${selector.value}`;
+  }
+}
+
 function addReviewSnapshot(pages: Map<string, LearningReviewPage>, tree: ViewNode[], sequence: number): void {
   const structureHash = computeStructureHash(tree);
   const existing = pages.get(structureHash);
@@ -166,6 +216,34 @@ function addReviewSnapshot(pages: Map<string, LearningReviewPage>, tree: ViewNod
   });
 }
 
+function addReviewInteraction(
+  elements: Map<string, LearningReviewElement>,
+  actions: Map<string, LearningReviewAction>,
+  step: RecordedStepInput,
+): void {
+  if (step.action.type !== 'tap' || !step.target?.locator) return;
+
+  const locatorKey = locatorReviewKey(step.target.locator);
+  const elementName = elementNameFromSelector(step.target.locator);
+  if (!elements.has(locatorKey)) {
+    elements.set(locatorKey, {
+      locatorKey,
+      locator: step.target.locator,
+      suggestedName: elementName,
+      firstSeenSequence: step.sequence,
+    });
+  }
+
+  if (!actions.has(elementName)) {
+    actions.set(elementName, {
+      elementName,
+      suggestedName: `tap${toPascalCase(elementName)}`,
+      fromStructureHash: computeStructureHash(step.before.tree),
+      toStructureHash: computeStructureHash(step.after.tree),
+    });
+  }
+}
+
 function getPageAccumulator(pages: Map<string, PageAccumulator>, hash: string, page: string): PageAccumulator {
   let accumulator = pages.get(hash);
   if (!accumulator) {
@@ -178,13 +256,14 @@ function getPageAccumulator(pages: Map<string, PageAccumulator>, hash: string, p
 function mineTapTarget(
   page: PageAccumulator,
   step: RecordedStepInput,
-  pageNameByStructureHash: Record<string, string>,
+  options: LearnSkillsOptions,
 ): void {
   if (step.action.type !== 'tap' || !step.target?.locator) {
     return;
   }
 
-  const elementName = elementNameFromSelector(step.target.locator);
+  const locatorKey = locatorReviewKey(step.target.locator);
+  const elementName = options.elementNameByLocatorKey?.[locatorKey] ?? elementNameFromSelector(step.target.locator);
   page.elements[elementName] = {
     chain: [step.target.locator],
     stability: 1,
@@ -192,8 +271,9 @@ function mineTapTarget(
   };
 
   const afterHash = computeStructureHash(step.after.tree);
-  const transitionsTo = pageNameByStructureHash[afterHash];
-  page.actions[`tap${toPascalCase(elementName)}`] = {
+  const transitionsTo = options.pageNameByStructureHash[afterHash];
+  const actionName = options.actionNameByElementName?.[elementName] ?? `tap${toPascalCase(elementName)}`;
+  page.actions[actionName] = {
     steps: [{ tap: elementName }],
     ...(transitionsTo && transitionsTo !== page.page ? { transitionsTo } : {}),
   };

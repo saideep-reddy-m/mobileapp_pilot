@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { test, expect } from '@playwright/test';
 import type { ViewNode } from '@mywright/protocol';
-import { computeStructureHash, type RecordedStepInput } from '@mywright/skills';
+import { computeStructureHash, locatorReviewKey, type RecordedStepInput } from '@mywright/skills';
 import { runSkillsBuild, runSkillsLearn, runSkillsReview } from './skills.js';
 
 function node(type: string, overrides: Partial<ViewNode> = {}): ViewNode {
@@ -126,13 +126,22 @@ test('runSkillsReview writes editable page-name suggestions for a recorder jsonl
     const messages = await runSkillsReview({ recordingPath, outPath: reviewPath });
     const review = JSON.parse(await readFile(reviewPath, 'utf8')) as {
       pageNameByStructureHash: Record<string, string>
+      elementNameByLocatorKey: Record<string, string>
+      actionNameByElementName: Record<string, string>
       pages: Array<{ suggestedName: string }>
     };
 
+    const productLocatorKey = locatorReviewKey({ kind: 'role', value: 'listitem', name: 'MacBook Pro' });
     expect(messages).toEqual([`review ${reviewPath}`]);
     expect(review.pageNameByStructureHash).toEqual({
       [computeStructureHash(searchResultsTree)]: 'laptop-results',
       [computeStructureHash(productDetailTree)]: 'macbook-pro',
+    });
+    expect(review.elementNameByLocatorKey).toEqual({
+      [productLocatorKey]: 'macBookProListitem',
+    });
+    expect(review.actionNameByElementName).toEqual({
+      macBookProListitem: 'tapMacBookProListitem',
     });
     expect(review.pages.map((page) => page.suggestedName)).toEqual(['laptop-results', 'macbook-pro']);
   } finally {
@@ -166,6 +175,17 @@ test('runSkillsLearn accepts the review json emitted by runSkillsReview', async 
 
     await writeFile(recordingPath, `${JSON.stringify(step)}\n`, 'utf8');
     await runSkillsReview({ recordingPath, outPath: reviewPath });
+    const review = JSON.parse(await readFile(reviewPath, 'utf8')) as {
+      pageNameByStructureHash: Record<string, string>
+      elementNameByLocatorKey: Record<string, string>
+      actionNameByElementName: Record<string, string>
+    };
+    const locatorKey = locatorReviewKey({ kind: 'role', value: 'listitem', name: 'MacBook Pro' });
+    review.elementNameByLocatorKey[locatorKey] = 'firstProductCard';
+    review.actionNameByElementName.firstProductCard = 'openFirstProduct';
+    delete review.actionNameByElementName.macBookProListitem;
+    await writeFile(reviewPath, JSON.stringify(review, null, 2), 'utf8');
+
     await runSkillsLearn({
       app: 'com.bestbuy.buyphone',
       recordingId: 'rec-1',
@@ -174,8 +194,15 @@ test('runSkillsLearn accepts the review json emitted by runSkillsReview', async 
       outDir,
     });
 
-    const skill = JSON.parse(await readFile(join(outDir, 'laptop-results.skill.json'), 'utf8')) as { page: string };
+    const skill = JSON.parse(await readFile(join(outDir, 'laptop-results.skill.json'), 'utf8')) as {
+      page: string
+      elements: Record<string, unknown>
+      actions: Record<string, { steps: Array<{ tap: string }> }>
+    };
     expect(skill.page).toBe('laptop-results');
+    expect(skill.elements.firstProductCard).toBeTruthy();
+    expect(skill.elements.macBookProListitem).toBeUndefined();
+    expect(skill.actions.openFirstProduct.steps).toEqual([{ tap: 'firstProductCard' }]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

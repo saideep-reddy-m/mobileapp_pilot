@@ -20,6 +20,12 @@ export interface SkillsReviewOptions {
   outPath: string;
 }
 
+interface ParsedLearningReview {
+  pageNameByStructureHash: Record<string, string>
+  elementNameByLocatorKey?: Record<string, string>
+  actionNameByElementName?: Record<string, string>
+}
+
 export async function runSkillsBuild(options: SkillsBuildOptions): Promise<string[]> {
   const result = await buildSkillPages(options);
   return result.files.map((file) => `generated ${file}`);
@@ -38,12 +44,14 @@ export async function runSkillsLearn(options: SkillsLearnOptions): Promise<strin
     readFile(options.recordingPath, 'utf8'),
     readFile(options.pageNamesPath, 'utf8'),
   ]);
-  const pageNameByStructureHash = parsePageNameMap(pageNamesJson);
+  const review = parseLearningReview(pageNamesJson);
   const result = learnSkillsFromRecording({
     app: options.app,
     recordingId: options.recordingId,
     steps: parseRecordingJsonl(recordingJsonl),
-    pageNameByStructureHash,
+    pageNameByStructureHash: review.pageNameByStructureHash,
+    elementNameByLocatorKey: review.elementNameByLocatorKey,
+    actionNameByElementName: review.actionNameByElementName,
   });
 
   if (result.unmappedStructureHashes.length > 0) {
@@ -71,7 +79,7 @@ async function readSkillIfExists(path: string): Promise<Skill | null> {
   }
 }
 
-function parsePageNameMap(json: string): Record<string, string> {
+function parseLearningReview(json: string): ParsedLearningReview {
   const input = JSON.parse(json) as unknown;
   if (input == null || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('page names file must be a JSON object of structureHash -> pageName');
@@ -82,8 +90,25 @@ function parsePageNameMap(json: string): Record<string, string> {
     typeof record['pageNameByStructureHash'] === 'object' &&
     !Array.isArray(record['pageNameByStructureHash'])
   ) {
-    return parsePageNameMap(JSON.stringify(record['pageNameByStructureHash']));
+    return {
+      pageNameByStructureHash: parseNameMap(record['pageNameByStructureHash'], 'pageNameByStructureHash'),
+      elementNameByLocatorKey: optionalNameMap(record['elementNameByLocatorKey'], 'elementNameByLocatorKey'),
+      actionNameByElementName: optionalNameMap(record['actionNameByElementName'], 'actionNameByElementName'),
+    };
   }
+  return { pageNameByStructureHash: parseNameMap(record, 'page names file') };
+}
+
+function optionalNameMap(input: unknown, path: string): Record<string, string> | undefined {
+  if (input === undefined) return undefined;
+  return parseNameMap(input, path);
+}
+
+function parseNameMap(input: unknown, path: string): Record<string, string> {
+  if (input == null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error(`${path} must be a JSON object`);
+  }
+  const record = input as Record<string, unknown>;
   for (const [hash, pageName] of Object.entries(record)) {
     if (typeof pageName !== 'string' || pageName.length === 0) {
       throw new Error(`page name for ${hash} must be a non-empty string`);

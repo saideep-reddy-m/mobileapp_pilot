@@ -4,6 +4,7 @@ import {
   computeStructureHash,
   createLearningReview,
   learnSkillsFromRecording,
+  locatorReviewKey,
   mergeLearnedSkill,
   parseRecordingJsonl,
   validateSkill,
@@ -135,6 +136,63 @@ test('createLearningReview suggests editable page names from recorded trees', ()
       textAnchors: ['MacBook Pro', 'Add to Cart'],
     },
   ]);
+  expect(review.elementNameByLocatorKey).toEqual({
+    [locatorReviewKey({ kind: 'role', value: 'listitem', name: 'MacBook Pro' })]: 'macBookProListitem',
+  });
+  expect(review.actionNameByElementName).toEqual({
+    macBookProListitem: 'tapMacBookProListitem',
+  });
+  expect(review.elements).toEqual([
+    {
+      locatorKey: locatorReviewKey({ kind: 'role', value: 'listitem', name: 'MacBook Pro' }),
+      locator: { kind: 'role', value: 'listitem', name: 'MacBook Pro' },
+      suggestedName: 'macBookProListitem',
+      firstSeenSequence: 0,
+    },
+  ]);
+  expect(review.actions).toEqual([
+    {
+      elementName: 'macBookProListitem',
+      suggestedName: 'tapMacBookProListitem',
+      fromStructureHash: searchResultsHash,
+      toStructureHash: productDetailHash,
+    },
+  ]);
+});
+
+test('learnSkillsFromRecording honors reviewed element and action names', () => {
+  const searchResultsHash = computeStructureHash(searchResultsTree);
+  const productDetailHash = computeStructureHash(productDetailTree);
+  const locatorKey = locatorReviewKey({ kind: 'role', value: 'listitem', name: 'MacBook Pro' });
+
+  const result = learnSkillsFromRecording({
+    app: 'com.bestbuy.buyphone',
+    recordingId: 'rec-1',
+    steps: [recordedStep],
+    pageNameByStructureHash: {
+      [searchResultsHash]: 'search-results',
+      [productDetailHash]: 'product-detail',
+    },
+    elementNameByLocatorKey: {
+      [locatorKey]: 'firstProductCard',
+    },
+    actionNameByElementName: {
+      firstProductCard: 'openFirstProduct',
+    },
+  });
+
+  const skill = validateSkill(result.skills[0]);
+  expect(skill.elements.firstProductCard).toEqual({
+    chain: [{ kind: 'role', value: 'listitem', name: 'MacBook Pro' }],
+    lastSeen: '2026-07-12',
+    stability: 1,
+  });
+  expect(skill.elements.macBookProListitem).toBeUndefined();
+  expect(skill.actions?.openFirstProduct).toEqual({
+    steps: [{ tap: 'firstProductCard' }],
+    transitionsTo: 'product-detail',
+  });
+  expect(skill.actions?.tapMacBookProListitem).toBeUndefined();
 });
 
 test('mergeLearnedSkill keeps old locators as fallbacks and appends new learned actions', () => {
