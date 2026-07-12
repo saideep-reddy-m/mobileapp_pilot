@@ -161,6 +161,7 @@ body {
 header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 8px 14px;
   background: var(--c-surface);
@@ -178,7 +179,9 @@ header h1 {
 
 #device-picker select,
 #auto-refresh-interval,
-#theme-select {
+#theme-select,
+#swipe-direction,
+#record-text-input {
   background: var(--c-bg);
   color: var(--c-text);
   border: 1px solid var(--c-border);
@@ -191,7 +194,9 @@ header h1 {
 
 #device-picker select:focus,
 #auto-refresh-interval:focus,
-#theme-select:focus {
+#theme-select:focus,
+#swipe-direction:focus,
+#record-text-input:focus {
   border-color: var(--c-accent);
 }
 
@@ -214,7 +219,11 @@ header h1 {
   color: var(--c-text-muted);
 }
 
-#refresh-btn {
+#refresh-btn,
+#record-toggle-btn,
+#type-btn,
+#swipe-btn,
+#download-recording-btn {
   background: var(--c-surface2);
   color: var(--c-text);
   border: 1px solid var(--c-text-dim);
@@ -224,9 +233,48 @@ header h1 {
   cursor: pointer;
 }
 
-#refresh-btn:hover { background: var(--c-row-hover); }
-#refresh-btn:active { background: var(--c-bg); }
-#refresh-btn:disabled { opacity: 0.4; cursor: default; }
+#refresh-btn:hover,
+#record-toggle-btn:hover,
+#type-btn:hover,
+#swipe-btn:hover,
+#download-recording-btn:hover { background: var(--c-row-hover); }
+
+#refresh-btn:active,
+#record-toggle-btn:active,
+#type-btn:active,
+#swipe-btn:active,
+#download-recording-btn:active { background: var(--c-bg); }
+
+#refresh-btn:disabled,
+#record-toggle-btn:disabled,
+#type-btn:disabled,
+#swipe-btn:disabled,
+#download-recording-btn:disabled { opacity: 0.4; cursor: default; }
+
+#record-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--c-border);
+}
+
+#record-toggle-btn.recording {
+  border-color: var(--c-status-error);
+  color: var(--c-status-error);
+}
+
+.record-text-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-muted);
+  font-size: 11px;
+}
+
+#record-text-input {
+  width: 150px;
+}
 
 #theme-controls {
   display: flex;
@@ -450,4 +498,41 @@ main {
   color: var(--c-text-dim);
   padding: 40px 20px;
   text-align: center;
+}
+
+/* ---- Recording output ---- */
+
+#recording-output-pane {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--c-border);
+  background: var(--c-surface);
+  padding: 8px 14px 12px;
+}
+
+.recording-output-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: var(--c-text-muted);
+  font-size: 11px;
+}
+
+#recording-jsonl {
+  width: 100%;
+  min-height: 84px;
+  max-height: 180px;
+  resize: vertical;
+  background: var(--c-bg);
+  color: var(--c-text);
+  border: 1px solid var(--c-border);
+  border-radius: 4px;
+  padding: 8px;
+  font: 12px/1.5 'SF Mono', Menlo, Monaco, monospace;
+}
+
+#recording-jsonl:focus {
+  outline: none;
+  border-color: var(--c-accent);
 }

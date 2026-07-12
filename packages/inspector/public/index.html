@@ -27,6 +27,21 @@
         <option value="60000">1 min</option>
       </select>
     </div>
+    <div id="record-controls" aria-label="Recorder controls">
+      <button id="record-toggle-btn">Start recording</button>
+      <label class="record-text-label">
+        <span>Text</span>
+        <input id="record-text-input" aria-label="Text to type" type="text" autocomplete="off" />
+      </label>
+      <button id="type-btn" aria-label="Type text">Type</button>
+      <select id="swipe-direction" aria-label="Swipe direction">
+        <option value="up">Up</option>
+        <option value="down">Down</option>
+        <option value="left">Left</option>
+        <option value="right">Right</option>
+      </select>
+      <button id="swipe-btn">Swipe</button>
+    </div>
     <div id="theme-controls">
       <label for="theme-select">Theme</label>
       <select id="theme-select">
@@ -61,6 +76,13 @@
       <div id="elements-list"></div>
     </section>
   </main>
+  <section id="recording-output-pane" hidden>
+    <div class="recording-output-header">
+      <span id="recording-summary">Recording JSONL</span>
+      <button id="download-recording-btn" disabled>Download JSONL</button>
+    </div>
+    <textarea id="recording-jsonl" aria-label="Recording JSONL" readonly></textarea>
+  </section>
 
   <script src="/js/app.js" type="module"></script>
 </body>

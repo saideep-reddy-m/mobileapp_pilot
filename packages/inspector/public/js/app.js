@@ -49,6 +49,7 @@ function buildDuplicateSet(elements) {
 class ScreenshotPane {
   #img
   #overlay
+  #container
   #placeholder
   #placeholderTitle
   #placeholderSub
@@ -58,11 +59,14 @@ class ScreenshotPane {
   #hiddenIndices = new Set()
   #selectedIndex = null
   #onClickCb = null
+  #onScreenTapCb = null
+  #recordMode = false
   #screenshotPane  // cached pane element for #constrainSize
   // O(1) lookup from element index to its SVG rect; rebuilt on each renderHighlights call.
   #rectByIndex = new Map()
 
   constructor() {
+    this.#container = document.getElementById('screenshot-container')
     this.#img = document.getElementById('screenshot-img')
     this.#overlay = document.getElementById('highlight-overlay')
     this.#placeholder = document.getElementById('no-device-msg')
@@ -70,9 +74,12 @@ class ScreenshotPane {
     this.#placeholderSub = document.getElementById('placeholder-sub')
     this.#screenshotPane = document.getElementById('screenshot-pane')
     window.addEventListener('resize', () => this.#constrainSize())
+    this.#container.addEventListener('click', e => this.#handleScreenClick(e), true)
   }
 
   onElementClick(cb) { this.#onClickCb = cb }
+  onScreenTap(cb) { this.#onScreenTapCb = cb }
+  setRecordMode(enabled) { this.#recordMode = enabled }
 
   get isScreenshotHidden() { return this.#img.hidden }
 
@@ -150,6 +157,42 @@ class ScreenshotPane {
     this.#overlay.setAttribute('width', this.#img.offsetWidth)
     this.#overlay.setAttribute('height', this.#img.offsetHeight)
     this.#overlay.setAttribute('viewBox', `0 0 ${vw} ${vh}`)
+  }
+
+  #handleScreenClick(event) {
+    if (this.#img.hidden || !this.#onScreenTapCb) return
+    const target = event.target
+    const isHighlightClick = target instanceof Element && target.classList.contains('highlight-rect')
+    if (isHighlightClick && !this.#recordMode) return
+
+    const point = this.#pointFromEvent(event)
+    if (!point) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    this.#onScreenTapCb(point)
+  }
+
+  #pointFromEvent(event) {
+    const rect = this.#img.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    if (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    ) {
+      return null
+    }
+
+    const width = this.#logicalWidth || this.#img.naturalWidth
+    const height = this.#logicalHeight || this.#img.naturalHeight
+    const x = Math.round(((event.clientX - rect.left) / rect.width) * width)
+    const y = Math.round(((event.clientY - rect.top) / rect.height) * height)
+    return {
+      x: Math.max(0, Math.min(width, x)),
+      y: Math.max(0, Math.min(height, y)),
+    }
   }
 }
 
@@ -293,6 +336,10 @@ class Inspector {
   #refreshInFlight = false
   #connectInFlight = false
   #consecutiveErrors = 0
+  #isRecording = false
+  #recordedSteps = 0
+  #recordingJsonl = ''
+  #actionQueue = Promise.resolve()
   static #MAX_CONSECUTIVE_ERRORS = 3
 
   #screenshotPane = new ScreenshotPane()
@@ -302,13 +349,36 @@ class Inspector {
   #autoRefreshToggle = document.getElementById('auto-refresh-toggle')
   #autoRefreshInterval = document.getElementById('auto-refresh-interval')
   #statusBar = document.getElementById('status-bar')
+  #recordToggleBtn = document.getElementById('record-toggle-btn')
+  #recordTextInput = document.getElementById('record-text-input')
+  #typeBtn = document.getElementById('type-btn')
+  #swipeDirection = document.getElementById('swipe-direction')
+  #swipeBtn = document.getElementById('swipe-btn')
+  #recordingOutputPane = document.getElementById('recording-output-pane')
+  #recordingJsonlOutput = document.getElementById('recording-jsonl')
+  #recordingSummary = document.getElementById('recording-summary')
+  #downloadRecordingBtn = document.getElementById('download-recording-btn')
 
   constructor() {
     this.#screenshotPane.onElementClick(i => this.#selectElement(i))
+    this.#screenshotPane.onScreenTap(point => this.#queueAction({ type: 'tap', ...point }))
     this.#elementsPane.onElementClick(i => this.#selectElement(i))
     this.#elementsPane.onToggleHidden(i => this.#toggleHidden(i))
 
     this.#refreshBtn.addEventListener('click', () => this.refresh())
+    this.#recordToggleBtn.addEventListener('click', () => {
+      if (this.#isRecording) void this.#stopRecording()
+      else void this.#startRecording()
+    })
+    this.#typeBtn.addEventListener('click', () => this.#typeText())
+    this.#recordTextInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        this.#typeText()
+      }
+    })
+    this.#swipeBtn.addEventListener('click', () => this.#swipe())
+    this.#downloadRecordingBtn.addEventListener('click', () => this.#downloadRecording())
     this.#deviceSelect.addEventListener('change', () => {
       const opt = this.#deviceSelect.selectedOptions[0]
       if (!opt?.value) return
@@ -504,6 +574,124 @@ class Inspector {
 
     this.#screenshotPane.renderHighlights(this.#state.elements, this.#state.hiddenIndices, this.#state.selectedIndex)
     this.#elementsPane.updateRowVisibility(index, this.#state.hiddenIndices.has(index))
+  }
+
+  async #startRecording() {
+    if (!this.#state.activeId) {
+      this.#setStatus('Select a device before recording', 'error')
+      return
+    }
+
+    try {
+      this.#setStatus('Starting recording...', 'loading')
+      const res = await fetch('/api/record/start', { method: 'POST' })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error ?? res.statusText)
+      }
+      this.#isRecording = true
+      this.#recordedSteps = 0
+      this.#recordingJsonl = ''
+      this.#recordingJsonlOutput.value = ''
+      this.#recordingOutputPane.hidden = true
+      this.#downloadRecordingBtn.disabled = true
+      this.#screenshotPane.setRecordMode(true)
+      this.#renderRecordingState()
+      this.#setStatus('Recording started')
+    } catch (err) {
+      this.#setStatus('Recording start failed: ' + err.message, 'error')
+    }
+  }
+
+  async #stopRecording() {
+    try {
+      this.#setStatus('Stopping recording...', 'loading')
+      await this.#actionQueue.catch(() => {})
+      const res = await fetch('/api/record/stop', { method: 'POST' })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error ?? res.statusText)
+      }
+      const data = await res.json()
+      this.#isRecording = false
+      this.#recordedSteps = data.steps?.length ?? this.#recordedSteps
+      this.#recordingJsonl = data.jsonl ?? ''
+      this.#recordingJsonlOutput.value = this.#recordingJsonl
+      this.#recordingOutputPane.hidden = false
+      this.#downloadRecordingBtn.disabled = this.#recordingJsonl.length === 0
+      this.#screenshotPane.setRecordMode(false)
+      this.#renderRecordingState()
+      this.#setStatus(`Recording stopped: ${this.#recordedSteps} steps`)
+    } catch (err) {
+      this.#setStatus('Recording stop failed: ' + err.message, 'error')
+    }
+  }
+
+  #typeText() {
+    const text = this.#recordTextInput.value
+    if (!text) {
+      this.#setStatus('Enter text before typing', 'error')
+      return
+    }
+    this.#queueAction({ type: 'type', text })
+  }
+
+  #swipe() {
+    this.#queueAction({ type: 'swipe', direction: this.#swipeDirection.value })
+  }
+
+  #queueAction(action) {
+    this.#actionQueue = this.#actionQueue
+      .catch(() => {})
+      .then(() => this.#sendAction(action))
+    return this.#actionQueue
+  }
+
+  async #sendAction(action) {
+    if (!this.#state.activeId) {
+      this.#setStatus('Select a device before sending input', 'error')
+      return
+    }
+
+    const target = this.#isRecording ? '/api/record/event' : `/api/input/${action.type}`
+    try {
+      this.#setStatus(`${this.#isRecording ? 'Recording' : 'Sending'} ${action.type}...`, 'loading')
+      const res = await fetch(target, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(action),
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.error ?? res.statusText)
+      }
+      if (this.#isRecording) {
+        this.#recordedSteps += 1
+        this.#renderRecordingState()
+      }
+      this.#setStatus(`${action.type} sent`)
+      await this.refresh()
+    } catch (err) {
+      this.#setStatus(`${action.type} failed: ` + err.message, 'error')
+    }
+  }
+
+  #renderRecordingState() {
+    this.#recordToggleBtn.textContent = this.#isRecording ? 'Stop recording' : 'Start recording'
+    this.#recordToggleBtn.classList.toggle('recording', this.#isRecording)
+    this.#recordingSummary.textContent = this.#isRecording
+      ? `Recording JSONL (${this.#recordedSteps} steps so far)`
+      : `Recording JSONL (${this.#recordedSteps} steps)`
+  }
+
+  #downloadRecording() {
+    if (!this.#recordingJsonl) return
+    const url = URL.createObjectURL(new Blob([this.#recordingJsonl], { type: 'application/jsonl' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'recording.jsonl'
+    link.click()
+    URL.revokeObjectURL(url)
   }
 
   #computeHiddenIndices() {
