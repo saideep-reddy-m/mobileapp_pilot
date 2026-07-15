@@ -221,5 +221,95 @@ test('sweepPage dedupes overlapping placements but preserves duplicate ads in th
   }, new FakeTestInfo());
 
   expect(result.placements).toHaveLength(2);
-  expect(result.placements.map((placement) => placement.sweepIndex)).toEqual([0, 1]);
+  expect(result.placements.map((placement) => placement.firstSweepIndex)).toEqual([0, 1]);
+  expect(result.placements.map((placement) => placement.lastSweepIndex)).toEqual([1, 1]);
+  expect(result.rawPlacementRecordCount).toBe(3);
+  expect(result.creativeCount).toBe(2);
+});
+
+test('sweepPage merges a partially visible panel with its full adjacent-sweep observation', async () => {
+  const panel = (y: number) => adNode('Instacart groceries', y, {
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 10, y, width: 300, height: 250 },
+  });
+  const screen = new FakeScreen([
+    [panel(1100)],
+    [panel(400)],
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.placements).toHaveLength(1);
+  expect(result.placements[0]).toMatchObject({
+    firstSweepIndex: 0,
+    lastSweepIndex: 1,
+  });
+  expect(result.placements[0]?.observations).toHaveLength(2);
+  expect(result.placements[0]?.observations[0]?.visibleFraction).toBeLessThan(1);
+  expect(result.placements[0]?.observations[1]?.visibleFraction).toBe(1);
+});
+
+test('sweepPage retains creatives revealed by a sponsored carousel on the next sweep', async () => {
+  const sponsoredModule = (creative: string, index: number, y: number) => node({
+    identifier: 'Sponsored-Layout-Container-TestID',
+    bounds: { x: 0, y, width: 720, height: 400 },
+    children: [node({
+      identifier: `Sponsored-Carousel-Item-TestID-${index}`,
+      label: creative,
+      bounds: { x: 20, y: y + 50, width: 304, height: 156 },
+    })],
+  });
+  const screen = new FakeScreen([
+    [sponsoredModule('Microsoft - Surface Laptop', 0, 500)],
+    [sponsoredModule('Lenovo - Yoga 7i 2-in-1', 1, 250)],
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.placements).toHaveLength(1);
+  expect(result.placements[0]?.creatives.map((creative) => creative.text)).toEqual([
+    'Microsoft - Surface Laptop',
+    'Lenovo - Yoga 7i 2-in-1',
+  ]);
+  expect(result.creativeCount).toBe(2);
+});
+
+test('sweepPage keeps identical creatives under different structural anchors separate', async () => {
+  const anchoredBanner = (anchor: string) => node({
+    identifier: anchor,
+    children: [adNode('Same creative', 500, {
+      identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    })],
+  });
+  const screen = new FakeScreen([
+    [anchoredBanner('section-a')],
+    [node({ identifier: 'organic-row', text: 'Organic content' })],
+    [anchoredBanner('section-b')],
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.placements).toHaveLength(2);
+  expect(result.placements.map((placement) => placement.firstSweepIndex)).toEqual([0, 2]);
 });

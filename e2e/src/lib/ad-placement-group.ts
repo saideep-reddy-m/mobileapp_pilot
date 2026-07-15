@@ -27,6 +27,7 @@ export interface AdPlacementModule {
   creatives: AdCreative[];
   sourceRecordCount: number;
   evidence: AdEvidenceReason[];
+  structuralIdentifiers: string[];
 }
 
 export function groupViewportPlacements(records: AdPlacementRecord[]): AdPlacementModule[] {
@@ -108,6 +109,11 @@ function toPlacementModule(records: AdPlacementRecord[]): AdPlacementModule {
     creatives: extractCreatives(records),
     sourceRecordCount: records.length,
     evidence,
+    structuralIdentifiers: unique(records.flatMap((record) => [
+      ...record.source.ancestry,
+      record.source.identifier,
+      record.source.resourceId,
+    ].filter(isString))),
   };
 }
 

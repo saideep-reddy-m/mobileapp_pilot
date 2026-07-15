@@ -1,11 +1,15 @@
 import type { TestInfo } from '@playwright/test';
-import type { ScreenSize, SwipeOptions, ViewNode } from '@mywright/protocol';
+import type { Bounds, ScreenSize, SwipeOptions, ViewNode } from '@mywright/protocol';
 import {
   accessibleText,
   captureAdPlacementsFromTree,
   flattenTree,
-  type AdPlacementRecord,
 } from './ad-placement.js';
+import {
+  groupViewportPlacements,
+  type AdCreative,
+  type AdPlacementModule,
+} from './ad-placement-group.js';
 
 export interface SweepScreen {
   viewTree(): Promise<ViewNode[]>
@@ -27,12 +31,22 @@ export interface SweepOptions {
 
 export type SweepEndReason = 'stable-tree' | 'footer-sentinel' | 'no-scroll-progress' | 'max-sweeps';
 
-export type SweptAdPlacementRecord = AdPlacementRecord & {
+export interface SweptPlacementObservation {
   sweepIndex: number
+  bounds: Bounds
+  visibleFraction: number
+}
+
+export type SweptPlacementModule = AdPlacementModule & {
+  firstSweepIndex: number
+  lastSweepIndex: number
+  observations: SweptPlacementObservation[]
 };
 
 export interface SweepResult {
-  placements: SweptAdPlacementRecord[]
+  placements: SweptPlacementModule[]
+  rawPlacementRecordCount: number
+  creativeCount: number
   sweepsPerformed: number
   endReason: SweepEndReason
   viewportsWithAds: number[]
@@ -61,9 +75,9 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     startY: Math.round(size.height * 0.85),
   };
 
-  const placements: SweptAdPlacementRecord[] = [];
+  const placements: SweptPlacementModule[] = [];
   const viewportsWithAds: number[] = [];
-  const seenPlacementKeys = new Set<string>();
+  let rawPlacementRecordCount = 0;
   let previousFingerprint = '';
   let stableFingerprintCount = 0;
   let previousAnchorPositions = new Map<string, number[]>();
@@ -109,14 +123,15 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     }
     previousAnchorPositions = anchorPositions;
 
-    const found = captureAdPlacementsFromTree(tree, {
+    const rawRecords = captureAdPlacementsFromTree(tree, {
       screen: options.pageName,
       query: options.query ?? '',
       placementName: `${slug(options.pageName)}_sweep_${sweepIndex}`,
     });
-    const newPlacements = dedupePlacements(found, sweepIndex, seenPlacementKeys);
-    if (newPlacements.length > 0) {
-      placements.push(...newPlacements);
+    rawPlacementRecordCount += rawRecords.length;
+    const found = groupViewportPlacements(rawRecords);
+    const changedPlacements = mergeSweptPlacements(placements, found, sweepIndex, size);
+    if (found.length > 0) {
       viewportsWithAds.push(sweepIndex);
     }
 
@@ -124,7 +139,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     const shouldAttachScreenshot =
       options.attachEvery === true ||
       sweepIndex === 0 ||
-      newPlacements.length > 0 ||
+      changedPlacements.length > 0 ||
       hasFooter ||
       stableFingerprintCount >= 2 ||
       noScrollProgressCount >= NO_SCROLL_PROGRESS_LIMIT ||
@@ -157,6 +172,8 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
 
   return {
     placements,
+    rawPlacementRecordCount,
+    creativeCount: placements.reduce((count, placement) => count + placement.creatives.length, 0),
     sweepsPerformed,
     endReason,
     viewportsWithAds,
@@ -165,28 +182,135 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   };
 }
 
-function dedupePlacements(
-  candidates: AdPlacementRecord[],
+function mergeSweptPlacements(
+  placements: SweptPlacementModule[],
+  candidates: AdPlacementModule[],
   sweepIndex: number,
-  seenPlacementKeys: Set<string>,
-): SweptAdPlacementRecord[] {
-  const occurrenceByBaseKey = new Map<string, number>();
-  const deduped: SweptAdPlacementRecord[] = [];
+  size: ScreenSize,
+): SweptPlacementModule[] {
+  const changed: SweptPlacementModule[] = [];
+  const matchedPlacementIndexes = new Set<number>();
 
-  for (const placement of candidates) {
-    // The same creative repeated in a later viewport is one placement record;
-    // identical creatives within the same viewport get occurrence indexes below.
-    const baseKey = `${placement.label}|${placement.creative_text}|${placement.bounds.width}x${placement.bounds.height}`;
-    const occurrence = occurrenceByBaseKey.get(baseKey) ?? 0;
-    occurrenceByBaseKey.set(baseKey, occurrence + 1);
+  for (const candidate of candidates) {
+    const observation = placementObservation(candidate, sweepIndex, size);
+    const matchIndex = placements.findIndex((existing, index) =>
+      !matchedPlacementIndexes.has(index) &&
+      existing.lastSweepIndex === sweepIndex - 1 &&
+      isSamePlacement(existing, candidate));
 
-    const key = occurrence === 0 ? baseKey : `${baseKey}|occurrence:${occurrence}`;
-    if (seenPlacementKeys.has(key)) continue;
-    seenPlacementKeys.add(key);
-    deduped.push({ ...placement, sweepIndex });
+    if (matchIndex === -1) {
+      const created: SweptPlacementModule = {
+        ...candidate,
+        firstSweepIndex: sweepIndex,
+        lastSweepIndex: sweepIndex,
+        observations: [observation],
+      };
+      placements.push(created);
+      matchedPlacementIndexes.add(placements.length - 1);
+      changed.push(created);
+      continue;
+    }
+
+    const existing = placements[matchIndex]!;
+    matchedPlacementIndexes.add(matchIndex);
+    const previousBestVisibility = Math.max(...existing.observations.map((item) => item.visibleFraction));
+    existing.lastSweepIndex = sweepIndex;
+    existing.observations.push(observation);
+    existing.sourceRecordCount += candidate.sourceRecordCount;
+    existing.evidence = unique([...existing.evidence, ...candidate.evidence]);
+    existing.structuralIdentifiers = unique([
+      ...existing.structuralIdentifiers,
+      ...candidate.structuralIdentifiers,
+    ]);
+    const previousCreativeCount = existing.creatives.length;
+    existing.creatives = mergeCreatives(existing.creatives, candidate.creatives);
+    const improvedVisibility = observation.visibleFraction > previousBestVisibility;
+    if (improvedVisibility) {
+      existing.bounds = candidate.bounds;
+    }
+    if (improvedVisibility || existing.creatives.length > previousCreativeCount) changed.push(existing);
   }
 
-  return deduped;
+  return changed;
+}
+
+function isSamePlacement(existing: SweptPlacementModule, candidate: AdPlacementModule): boolean {
+  if (existing.screen !== candidate.screen || existing.query !== candidate.query) return false;
+  if (existing.placementType !== candidate.placementType) return false;
+  if (!formatsCompatible(existing.format, candidate.format)) return false;
+  if (horizontalOverlap(existing.bounds, candidate.bounds) < 0.5) return false;
+
+  const existingAnchors = nonAdAnchors(existing.structuralIdentifiers);
+  const candidateAnchors = nonAdAnchors(candidate.structuralIdentifiers);
+  if (existingAnchors.length > 0 && candidateAnchors.length > 0 &&
+    !existingAnchors.some((identifier) => candidateAnchors.includes(identifier))) {
+    return false;
+  }
+
+  const existingCreativeText = new Set(existing.creatives.map((creative) => normalize(creative.text)));
+  const creativeOverlap = candidate.creatives.some((creative) => existingCreativeText.has(normalize(creative.text)));
+  const strongStructuralOverlap = existing.structuralIdentifiers.some((identifier) =>
+    isStrongStructuralIdentifier(identifier) && candidate.structuralIdentifiers.includes(identifier));
+  return creativeOverlap || strongStructuralOverlap;
+}
+
+function placementObservation(
+  placement: AdPlacementModule,
+  sweepIndex: number,
+  size: ScreenSize,
+): SweptPlacementObservation {
+  const contentTop = size.height * CONTENT_TOP_FRACTION;
+  const contentBottom = size.height * CONTENT_BOTTOM_FRACTION;
+  const visibleLeft = Math.max(placement.bounds.x, 0);
+  const visibleRight = Math.min(placement.bounds.x + placement.bounds.width, size.width);
+  const visibleTop = Math.max(placement.bounds.y, contentTop);
+  const visibleBottom = Math.min(placement.bounds.y + placement.bounds.height, contentBottom);
+  const visibleWidth = Math.max(0, visibleRight - visibleLeft);
+  const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+  const placementArea = Math.max(1, placement.bounds.width * placement.bounds.height);
+  return {
+    sweepIndex,
+    bounds: placement.bounds,
+    visibleFraction: Math.min(1, (visibleWidth * visibleHeight) / placementArea),
+  };
+}
+
+function mergeCreatives(existing: AdCreative[], candidates: AdCreative[]): AdCreative[] {
+  const merged = [...existing];
+  const seenText = new Set(existing.map((creative) => normalize(creative.text)));
+  for (const creative of candidates) {
+    const text = normalize(creative.text);
+    if (seenText.has(text)) continue;
+    seenText.add(text);
+    merged.push(creative);
+  }
+  return merged;
+}
+
+function formatsCompatible(left: AdPlacementModule['format'], right: AdPlacementModule['format']): boolean {
+  return left === right || left === 'unknown' || right === 'unknown';
+}
+
+function nonAdAnchors(identifiers: string[]): string[] {
+  return identifiers.filter((identifier) =>
+    !/(ad[-_]?banner|ad[-_]?placement|ad[-_]?slot|sponsor|advert|promot)/i.test(identifier));
+}
+
+function isStrongStructuralIdentifier(identifier: string): boolean {
+  return /sponsor/i.test(identifier) && /(?:container|layout)/i.test(identifier);
+}
+
+function horizontalOverlap(left: Bounds, right: Bounds): number {
+  const overlap = Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x));
+  return overlap / Math.max(1, Math.min(left.width, right.width));
+}
+
+function normalize(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function unique<T>(values: T[]): T[] {
+  return [...new Set(values)];
 }
 
 function treeFingerprint(tree: ViewNode[]): string {
