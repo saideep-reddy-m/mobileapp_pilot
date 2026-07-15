@@ -20,6 +20,13 @@ per-test loop code.
   - Banner creatives are WebView-opaque — crops are the evidence for WHAT an ad is.
   - Ad containers rotate between runs (`HeroV2-Banner-Container-TestID` vs
     `Generic-Custom-AdBanner-Component-TestID`).
+  - Anything visibly disclosed as `Sponsored` is an ad unit, including product
+    recommendation grids, carousels, and modules that visually look like normal
+    recommendations.
+  - Capture raw sponsored nodes broadly, then classify/report them with format
+    metadata (`marquee_320x50`, `leaderboard_320x100`, `panel_300x250`,
+    `sponsored_product_module`) so nested children can be audited without confusing
+    raw node count with unique placement count.
   - `dump ui` can return an empty tree mid-transition — treat as retryable.
   - Home has a fixed bottom-nav node named `Unified-Footer-Activity-Border-TestID`;
     do not use broad `Unified-Footer` matching as a page-footer sentinel.

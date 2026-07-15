@@ -51,9 +51,88 @@ test('captures sponsored placements with bounds and analytics expectations', () 
       label: 'Sponsored',
       bounds: { x: 335, y: 624, width: 51, height: 13 },
       creative_text: 'Featured products Sponsored Lenovo - Yoga Slim 7x 14" 2K OLED Touchscreen Laptop',
+      placement_type: 'sponsored_recommendation',
+      ad_format: 'sponsored_product_module',
+      sponsored_disclosure_present: true,
+      placement_group_id: 'plp:featured_products:featured-products-sponsored-lenovo-yoga-slim-7x-14-2k-oled-touchscreen-laptop',
       clickable: true,
       analytics_expected: ['ad_impression', 'ad_click'],
     },
+  ]);
+});
+
+test('classifies sponsored recommendation modules and child products as ads', () => {
+  const tree: ViewNode[] = [
+    node({
+      type: 'android.view.View',
+      identifier: 'Sponsored-Layout-Container-TestID',
+      bounds: { x: 0, y: 336, width: 720, height: 488 },
+      children: [
+        node({
+          type: 'android.view.View',
+          identifier: 'Sponsored-Carousel-Item-TestID-0',
+          label: 'Microsoft - Surface Laptop',
+          bounds: { x: 320, y: 336, width: 308, height: 424 },
+        }),
+        node({
+          type: 'android.view.View',
+          identifier: 'Sponsored-Carousel-Item-TestID-1',
+          label: 'Lenovo - Yoga 7i 2-in-1',
+          bounds: { x: 644, y: 336, width: 76, height: 424 },
+        }),
+      ],
+    }),
+  ];
+
+  const placements = captureAdPlacementsFromTree(tree, {
+    screen: 'Home',
+    query: '',
+    placementName: 'home_sweep_10',
+  });
+
+  expect(placements).toHaveLength(3);
+  expect(placements.every((placement) => placement.placement_type === 'sponsored_recommendation')).toBe(true);
+  expect(placements.every((placement) => placement.ad_format === 'sponsored_product_module')).toBe(true);
+  expect(placements.every((placement) => placement.sponsored_disclosure_present)).toBe(true);
+  expect(placements.map((placement) => placement.label)).toEqual([
+    'Sponsored-Layout-Container-TestID',
+    'Microsoft - Surface Laptop',
+    'Lenovo - Yoga 7i 2-in-1',
+  ]);
+});
+
+test('classifies IAB-style mobile display formats from ad dimensions', () => {
+  const tree: ViewNode[] = [
+    node({
+      type: 'android.view.View',
+      identifier: 'Generic-Custom-AdBanner-Component-TestID',
+      text: 'Save $80 on JBL Tour Pro 3',
+      bounds: { x: 0, y: 100, width: 320, height: 50 },
+    }),
+    node({
+      type: 'android.view.View',
+      identifier: 'Generic-Custom-AdBanner-Component-TestID',
+      text: 'All-in-one machine. Dyson V15 Detect Submarine',
+      bounds: { x: 0, y: 200, width: 320, height: 100 },
+    }),
+    node({
+      type: 'android.view.View',
+      identifier: 'Generic-Custom-AdBanner-Component-TestID',
+      text: 'Save up to $400 on select Copilot+ PCs',
+      bounds: { x: 0, y: 400, width: 300, height: 250 },
+    }),
+  ];
+
+  const placements = captureAdPlacementsFromTree(tree, {
+    screen: 'Home',
+    query: '',
+    placementName: 'home_sweep_formats',
+  });
+
+  expect(placements.map((placement) => placement.ad_format)).toEqual([
+    'marquee_320x50',
+    'leaderboard_320x100',
+    'panel_300x250',
   ]);
 });
 
