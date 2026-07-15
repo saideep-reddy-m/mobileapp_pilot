@@ -48,6 +48,9 @@ function sweepResult(endReason: SweepEndReason, finalTree: SweepResult['finalTre
     viewportsWithAds: [0, 7, 8, 9, 10, 11],
     firstTree: [],
     finalTree,
+    errors: [],
+    retryCounts: { treeRead: 0, loading: 0 },
+    lastSuccessfulSweep: 40,
   };
 }
 
@@ -136,5 +139,27 @@ test('buildAdSweepReport does not call a stable loading skeleton complete', () =
     complete: false,
     reason: 'stable-tree',
     loadingDetected: true,
+  });
+});
+
+test('buildAdSweepReport carries recovery evidence from the sweep result', () => {
+  const result = {
+    ...sweepResult('tree-unavailable'),
+    errors: ['mobilecli dump failed'],
+    retryCounts: { treeRead: 2, loading: 1 },
+    lastSuccessfulSweep: 12,
+  };
+  const report = buildAdSweepReport(result, {
+    runId: metadata.runId,
+    timestamp: metadata.timestamp,
+    page: metadata.page,
+    query: metadata.query,
+    configuredMaxSweeps: metadata.configuredMaxSweeps,
+  });
+
+  expect(report).toMatchObject({
+    completion: { complete: false, lastSuccessfulSweep: 12 },
+    retryCounts: { treeRead: 2, loading: 1 },
+    errors: ['mobilecli dump failed'],
   });
 });

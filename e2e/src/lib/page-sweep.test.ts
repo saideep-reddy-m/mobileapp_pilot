@@ -34,13 +34,16 @@ function footerNode(): ViewNode {
 class FakeScreen implements SweepScreen {
   readonly swipes: Array<{ direction: 'up'; distance?: number; startX?: number; startY?: number }> = [];
   readonly screenshotCalls: string[] = [];
+  viewTreeCalls = 0;
   #readIndex = 0;
 
-  constructor(private readonly trees: ViewNode[][]) {}
+  constructor(private readonly trees: Array<ViewNode[] | Error>) {}
 
   async viewTree(): Promise<ViewNode[]> {
+    this.viewTreeCalls += 1;
     const tree = this.trees[Math.min(this.#readIndex, this.trees.length - 1)]!;
     this.#readIndex += 1;
+    if (tree instanceof Error) throw tree;
     return tree;
   }
 
@@ -96,12 +99,14 @@ test('sweepPage captures through a footer sentinel and uses viewport-sized overl
     'home-first-tree.json',
     'home-sweep0-screenshot',
     'home-sweep1-screenshot',
+    'home-checkpoint-sweep1.json',
     'home-sweep2-screenshot',
+    'home-checkpoint-sweep2.json',
     'home-final-tree.json',
     'home-placements.json',
   ]);
   expect(JSON.parse(String(testInfo.attachments[0]?.body))).toEqual(result.firstTree);
-  expect(JSON.parse(String(testInfo.attachments[4]?.body))).toEqual(result.finalTree);
+  expect(JSON.parse(String(testInfo.attachments[6]?.body))).toEqual(result.finalTree);
 });
 
 test('sweepPage waits for two stable fingerprints and ignores system UI clock churn', async () => {
@@ -176,11 +181,14 @@ test('sweepPage does not treat a repeated loading skeleton as a stable page end'
     screenSize: async () => screenSize,
     pageName: 'Home',
     footerSentinels: ['Unified-Footer'],
+    loadingRetries: 5,
     settleMs: 0,
+    treeRetryDelayMs: 0,
   }, new FakeTestInfo());
 
   expect(result.endReason).toBe('footer-sentinel');
-  expect(result.sweepsPerformed).toBe(4);
+  expect(result.sweepsPerformed).toBe(1);
+  expect(result.retryCounts.loading).toBe(3);
 });
 
 test('sweepPage reports max-sweeps when no footer or stable tree appears', async () => {
@@ -190,16 +198,18 @@ test('sweepPage reports max-sweeps when no footer or stable tree appears', async
     [node({ identifier: 'row-2', text: 'row 2', bounds: { x: 0, y: 100, width: 100, height: 50 } })],
   ]);
 
+  const testInfo = new FakeTestInfo();
   const result = await sweepPage({
     screen,
     screenSize: async () => screenSize,
     pageName: 'PLP',
     maxSweeps: 3,
     settleMs: 0,
-  }, new FakeTestInfo());
+  }, testInfo);
 
   expect(result.endReason).toBe('max-sweeps');
   expect(result.sweepsPerformed).toBe(3);
+  expect(testInfo.attachments.map((attachment) => attachment.name)).toContain('plp-checkpoint-sweep2.json');
 });
 
 test('sweepPage dedupes overlapping placements but preserves duplicate ads in the same viewport', async () => {
@@ -312,4 +322,127 @@ test('sweepPage keeps identical creatives under different structural anchors sep
 
   expect(result.placements).toHaveLength(2);
   expect(result.placements.map((placement) => placement.firstSweepIndex)).toEqual([0, 2]);
+});
+
+test('sweepPage retries thrown tree reads and recovers on the third attempt', async () => {
+  const screen = new FakeScreen([
+    new Error('mobilecli attempt 1 failed'),
+    new Error('mobilecli attempt 2 failed'),
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    treeReadRetries: 3,
+    treeRetryDelayMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('footer-sentinel');
+  expect(result.sweepsPerformed).toBe(1);
+  expect(result.retryCounts.treeRead).toBe(2);
+  expect(result.errors).toEqual(['mobilecli attempt 1 failed', 'mobilecli attempt 2 failed']);
+  expect(result.lastSuccessfulSweep).toBe(0);
+  expect(screen.viewTreeCalls).toBe(3);
+});
+
+test('sweepPage retries empty and loading trees until content is usable', async () => {
+  const loadingTree = [node({ identifier: 'home-loading-skeleton' })];
+  const screen = new FakeScreen([
+    [],
+    loadingTree,
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    treeReadRetries: 3,
+    loadingRetries: 3,
+    treeRetryDelayMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('footer-sentinel');
+  expect(result.retryCounts).toEqual({ treeRead: 1, loading: 1 });
+  expect(result.sweepsPerformed).toBe(1);
+});
+
+test('sweepPage returns tree-unavailable after bounded read failures', async () => {
+  const screen = new FakeScreen([
+    new Error('dump failed 1'),
+    new Error('dump failed 2'),
+    new Error('dump failed 3'),
+  ]);
+  const testInfo = new FakeTestInfo();
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    treeReadRetries: 3,
+    treeRetryDelayMs: 0,
+  }, testInfo);
+
+  expect(result.endReason).toBe('tree-unavailable');
+  expect(result.sweepsPerformed).toBe(0);
+  expect(result.lastSuccessfulSweep).toBe(-1);
+  expect(result.retryCounts.treeRead).toBe(2);
+  expect(testInfo.attachments.map((attachment) => attachment.name)).toContain('home-checkpoint-sweep0.json');
+});
+
+test('sweepPage returns loading-timeout when loading never resolves', async () => {
+  const loadingTree = [node({ identifier: 'single-action-full-width-skeleton' })];
+  const screen = new FakeScreen([loadingTree, loadingTree, loadingTree]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    loadingRetries: 3,
+    settleMs: 0,
+    treeRetryDelayMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('loading-timeout');
+  expect(result.sweepsPerformed).toBe(0);
+  expect(result.lastSuccessfulSweep).toBe(-1);
+  expect(result.retryCounts.loading).toBe(2);
+  expect(result.finalTree).toEqual(loadingTree);
+});
+
+test('sweepPage preserves placements when tree reads fail after sweep 12', async () => {
+  const successfulTrees = Array.from({ length: 13 }, (_, index) => [
+    ...(index === 0 ? [adNode('Klarna', 500)] : []),
+    node({
+      identifier: `row-${index}`,
+      text: `row ${index}`,
+      bounds: { x: 20, y: 400, width: 680, height: 80 },
+    }),
+  ]);
+  const screen = new FakeScreen([
+    ...successfulTrees,
+    new Error('dump failed after sweep 12'),
+    new Error('dump failed after sweep 12'),
+    new Error('dump failed after sweep 12'),
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    maxSweeps: 20,
+    settleMs: 0,
+    treeReadRetries: 3,
+    treeRetryDelayMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('tree-unavailable');
+  expect(result.sweepsPerformed).toBe(13);
+  expect(result.lastSuccessfulSweep).toBe(12);
+  expect(result.placements).toHaveLength(1);
+  expect(result.placements[0]?.creatives[0]?.text).toBe('Klarna');
 });

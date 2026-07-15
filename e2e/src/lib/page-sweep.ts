@@ -27,6 +27,9 @@ export interface SweepOptions {
   overlapFraction?: number
   footerSentinels?: string[]
   attachEvery?: boolean
+  treeReadRetries?: number
+  treeRetryDelayMs?: number
+  loadingRetries?: number
 }
 
 export type SweepEndReason =
@@ -58,13 +61,20 @@ export interface SweepResult {
   viewportsWithAds: number[]
   firstTree: ViewNode[]
   finalTree: ViewNode[]
+  errors: string[]
+  retryCounts: {
+    treeRead: number
+    loading: number
+  }
+  lastSuccessfulSweep: number
 }
 
 const DEFAULT_MAX_SWEEPS = 30;
 const DEFAULT_SETTLE_MS = 800;
 const DEFAULT_OVERLAP_FRACTION = 0.2;
-const EMPTY_TREE_RETRIES = 3;
-const EMPTY_TREE_RETRY_DELAY_MS = 250;
+const DEFAULT_TREE_READ_ATTEMPTS = 3;
+const DEFAULT_LOADING_ATTEMPTS = 3;
+const DEFAULT_TREE_RETRY_DELAY_MS = 250;
 const NO_SCROLL_PROGRESS_LIMIT = 2;
 const SCROLL_PROGRESS_TOLERANCE_PX = 2;
 const CONTENT_TOP_FRACTION = 0.25;
@@ -74,6 +84,9 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   const maxSweeps = options.maxSweeps ?? DEFAULT_MAX_SWEEPS;
   const settleMs = options.settleMs ?? DEFAULT_SETTLE_MS;
   const overlapFraction = options.overlapFraction ?? DEFAULT_OVERLAP_FRACTION;
+  const treeReadAttempts = Math.max(1, options.treeReadRetries ?? DEFAULT_TREE_READ_ATTEMPTS);
+  const loadingAttempts = Math.max(1, options.loadingRetries ?? DEFAULT_LOADING_ATTEMPTS);
+  const treeRetryDelayMs = options.treeRetryDelayMs ?? DEFAULT_TREE_RETRY_DELAY_MS;
   const size = await options.screenSize();
   const swipeOptions: SwipeOptions = {
     distance: Math.round(size.height * (1 - overlapFraction)),
@@ -93,6 +106,9 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   let lastAttachedSweep = -1;
   let firstTree: ViewNode[] = [];
   let finalTree: ViewNode[] = [];
+  const errors: string[] = [];
+  const retryCounts = { treeRead: 0, loading: 0 };
+  let lastSuccessfulSweep = -1;
 
   for (let sweepIndex = 0; sweepIndex < maxSweeps; sweepIndex++) {
     if (sweepIndex > 0) {
@@ -100,13 +116,34 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
       await sleep(settleMs);
     }
 
-    const tree = await readNonEmptyTree(options.screen);
+    const readResult = await readUsableTree(options.screen, {
+      treeReadAttempts,
+      loadingAttempts,
+      retryDelayMs: treeRetryDelayMs,
+    });
+    errors.push(...readResult.errors);
+    retryCounts.treeRead += readResult.retryCounts.treeRead;
+    retryCounts.loading += readResult.retryCounts.loading;
+    if (readResult.status !== 'ok') {
+      endReason = readResult.status;
+      if (readResult.status === 'loading-timeout') finalTree = readResult.tree;
+      await attachCheckpoint(testInfo, options.pageName, sweepIndex, endReason, {
+        placements,
+        rawPlacementRecordCount,
+        retryCounts,
+        errors,
+      });
+      break;
+    }
+
+    const tree = readResult.tree;
     if (sweepsPerformed === 0) {
       firstTree = tree;
       await attachTree(testInfo, options.pageName, 'first', firstTree);
     }
     finalTree = tree;
     sweepsPerformed += 1;
+    lastSuccessfulSweep = sweepIndex;
 
     const loading = flattenTree(tree).some(isLoadingNode);
     const fingerprint = treeFingerprint(tree);
@@ -156,16 +193,25 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
       lastAttachedSweep = sweepIndex;
     }
 
-    if (hasFooter) {
-      endReason = 'footer-sentinel';
-      break;
+    const terminalReason = hasFooter
+      ? 'footer-sentinel'
+      : stableFingerprintCount >= 2
+        ? 'stable-tree'
+        : noScrollProgressCount >= NO_SCROLL_PROGRESS_LIMIT
+          ? 'no-scroll-progress'
+          : sweepIndex === maxSweeps - 1
+            ? 'max-sweeps'
+            : undefined;
+    if (changedPlacements.length > 0 || terminalReason) {
+      await attachCheckpoint(testInfo, options.pageName, sweepIndex, terminalReason, {
+        placements,
+        rawPlacementRecordCount,
+        retryCounts,
+        errors,
+      });
     }
-    if (stableFingerprintCount >= 2) {
-      endReason = 'stable-tree';
-      break;
-    }
-    if (noScrollProgressCount >= NO_SCROLL_PROGRESS_LIMIT) {
-      endReason = 'no-scroll-progress';
+    if (terminalReason) {
+      endReason = terminalReason;
       break;
     }
   }
@@ -185,7 +231,106 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     viewportsWithAds,
     firstTree,
     finalTree,
+    errors,
+    retryCounts,
+    lastSuccessfulSweep,
   };
+}
+
+interface TreeReadOptions {
+  treeReadAttempts: number
+  loadingAttempts: number
+  retryDelayMs: number
+}
+
+type TreeReadResult = {
+  status: 'ok'
+  tree: ViewNode[]
+  errors: string[]
+  retryCounts: { treeRead: number; loading: number }
+} | {
+  status: 'tree-unavailable' | 'loading-timeout'
+  tree: ViewNode[]
+  errors: string[]
+  retryCounts: { treeRead: number; loading: number }
+};
+
+async function readUsableTree(screen: SweepScreen, options: TreeReadOptions): Promise<TreeReadResult> {
+  const errors: string[] = [];
+  const retryCounts = { treeRead: 0, loading: 0 };
+  let unavailableAttempts = 0;
+  let loadingAttempts = 0;
+  let lastLoadingTree: ViewNode[] = [];
+
+  while (true) {
+    let tree: ViewNode[];
+    try {
+      tree = await screen.viewTree();
+    } catch (error) {
+      unavailableAttempts += 1;
+      errors.push(errorMessage(error));
+      if (unavailableAttempts >= options.treeReadAttempts) {
+        return { status: 'tree-unavailable', tree: [], errors, retryCounts };
+      }
+      retryCounts.treeRead += 1;
+      await sleep(options.retryDelayMs);
+      continue;
+    }
+
+    if (flattenTree(tree).length === 0) {
+      unavailableAttempts += 1;
+      if (unavailableAttempts >= options.treeReadAttempts) {
+        errors.push(`UI tree remained empty after ${unavailableAttempts} attempts`);
+        return { status: 'tree-unavailable', tree: [], errors, retryCounts };
+      }
+      retryCounts.treeRead += 1;
+      await sleep(options.retryDelayMs);
+      continue;
+    }
+
+    if (flattenTree(tree).some(isLoadingNode)) {
+      lastLoadingTree = tree;
+      loadingAttempts += 1;
+      if (loadingAttempts >= options.loadingAttempts) {
+        errors.push(`Loading UI did not resolve after ${loadingAttempts} attempts`);
+        return { status: 'loading-timeout', tree: lastLoadingTree, errors, retryCounts };
+      }
+      retryCounts.loading += 1;
+      await sleep(options.retryDelayMs);
+      continue;
+    }
+
+    return { status: 'ok', tree, errors, retryCounts };
+  }
+}
+
+async function attachCheckpoint(
+  testInfo: Pick<TestInfo, 'attach'>,
+  pageName: string,
+  sweepIndex: number,
+  terminalReason: SweepEndReason | undefined,
+  evidence: {
+    placements: SweptPlacementModule[];
+    rawPlacementRecordCount: number;
+    retryCounts: { treeRead: number; loading: number };
+    errors: string[];
+  },
+): Promise<void> {
+  await testInfo.attach(`${slug(pageName)}-checkpoint-sweep${sweepIndex}.json`, {
+    body: JSON.stringify({
+      schemaVersion: 1,
+      page: pageName,
+      sweepIndex,
+      terminalReason: terminalReason ?? null,
+      rawRecordCount: evidence.rawPlacementRecordCount,
+      placementCount: evidence.placements.length,
+      creativeCount: evidence.placements.reduce((count, placement) => count + placement.creatives.length, 0),
+      retryCounts: evidence.retryCounts,
+      errors: evidence.errors,
+      placements: evidence.placements,
+    }, null, 2),
+    contentType: 'application/json',
+  });
 }
 
 function mergeSweptPlacements(
@@ -387,19 +532,6 @@ function containsFooterSentinel(tree: ViewNode[], footerSentinels: string[]): bo
   });
 }
 
-async function readNonEmptyTree(screen: SweepScreen): Promise<ViewNode[]> {
-  let lastTree: ViewNode[] = [];
-  for (let attempt = 0; attempt < EMPTY_TREE_RETRIES; attempt++) {
-    if (attempt > 0) {
-      await sleep(EMPTY_TREE_RETRY_DELAY_MS);
-    }
-    const tree = await screen.viewTree();
-    lastTree = tree;
-    if (flattenTree(tree).length > 0) return tree;
-  }
-  return lastTree;
-}
-
 async function attachTree(
   testInfo: Pick<TestInfo, 'attach'>,
   pageName: string,
@@ -433,4 +565,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

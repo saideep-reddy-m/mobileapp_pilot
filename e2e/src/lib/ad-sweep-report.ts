@@ -97,11 +97,11 @@ export function buildAdSweepReport(
     completion: {
       complete: isComplete(result.endReason, loadingDetected),
       reason: result.endReason,
-      lastSuccessfulSweep: metadata.lastSuccessfulSweep ?? Math.max(-1, result.sweepsPerformed - 1),
+      lastSuccessfulSweep: metadata.lastSuccessfulSweep ?? result.lastSuccessfulSweep,
       loadingDetected,
     },
-    retryCounts: metadata.retryCounts ?? { treeRead: 0, loading: 0 },
-    errors: metadata.errors ?? [],
+    retryCounts: metadata.retryCounts ?? result.retryCounts,
+    errors: metadata.errors ?? result.errors,
     placements: result.placements.map(reportPlacement),
   };
 }
