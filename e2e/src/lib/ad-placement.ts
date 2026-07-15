@@ -16,6 +16,18 @@ export type AdFormat =
   | 'sponsored_product_module'
   | 'unknown';
 
+export type AdEvidenceReason =
+  | 'ad-identifier'
+  | 'sponsored-identifier'
+  | 'sponsored-label'
+  | 'promoted-label';
+
+export interface AdSourceEvidence {
+  identifier: string | null;
+  resourceId: string | null;
+  ancestry: string[];
+}
+
 export function isAdNode(node: ViewNode): boolean {
   const identifiers = [node.identifier, node.resourceId].filter(Boolean).join(' ');
   return AD_IDENTIFIER.test(identifiers) || AD_LABEL.test(accessibleText(node));
@@ -40,16 +52,19 @@ export interface AdPlacementRecord {
   placement_group_id: string;
   clickable: boolean;
   analytics_expected: ['ad_impression', 'ad_click'];
+  source: AdSourceEvidence;
+  evidence: AdEvidenceReason[];
 }
 
 export function captureAdPlacementsFromTree(
   tree: ViewNode[],
   context: PlacementContext,
 ): AdPlacementRecord[] {
-  const nodes = flattenTree(tree);
-  return nodes
-    .filter(isAdNode)
-    .map((node) => {
+  const traversedNodes = traverseTree(tree);
+  const nodes = traversedNodes.map(({ node }) => node);
+  return traversedNodes
+    .filter(({ node }) => isAdNode(node))
+    .map(({ node, ancestry }) => {
       const creativeText = creativeTextNear(nodes, node);
       return {
         screen: context.screen,
@@ -64,12 +79,34 @@ export function captureAdPlacementsFromTree(
         placement_group_id: placementGroupId(context, creativeText),
         clickable: isClickable(node),
         analytics_expected: ['ad_impression', 'ad_click'],
+        source: {
+          identifier: node.identifier ?? null,
+          resourceId: node.resourceId ?? null,
+          ancestry,
+        },
+        evidence: adEvidence(node),
       };
     });
 }
 
 export function flattenTree(nodes: ViewNode[]): ViewNode[] {
   return nodes.flatMap((node) => [node, ...flattenTree(node.children)]);
+}
+
+interface TraversedNode {
+  node: ViewNode;
+  ancestry: string[];
+}
+
+function traverseTree(nodes: ViewNode[], ancestry: string[] = []): TraversedNode[] {
+  return nodes.flatMap((node) => {
+    const identity = node.identifier ?? node.resourceId;
+    const childAncestry = identity ? [...ancestry, identity] : ancestry;
+    return [
+      { node, ancestry },
+      ...traverseTree(node.children, childAncestry),
+    ];
+  });
 }
 
 export function accessibleText(node: ViewNode): string {
@@ -88,6 +125,25 @@ function primaryText(node: ViewNode): string {
 
 function isClickable(node: ViewNode): boolean {
   return node.isEnabled && node.bounds.width > 0 && node.bounds.height > 0;
+}
+
+function adEvidence(node: ViewNode): AdEvidenceReason[] {
+  const reasons = new Set<AdEvidenceReason>();
+  const identifiers = [node.identifier, node.resourceId].filter(Boolean).join(' ');
+  const visibleText = [node.label, node.text, node.value].filter(Boolean).join(' ');
+
+  if (/sponsor/i.test(identifiers)) {
+    reasons.add('sponsored-identifier');
+  } else if (AD_IDENTIFIER.test(identifiers)) {
+    reasons.add('ad-identifier');
+  }
+  if (/\bsponsored\b/i.test(visibleText)) reasons.add('sponsored-label');
+  if (/\bpromoted\b/i.test(visibleText)) reasons.add('promoted-label');
+
+  // Generic Ad/Advertisement labels are already accepted by isAdNode. Preserve
+  // a non-empty evidence trail until the grouped model distinguishes label kinds.
+  if (reasons.size === 0 && AD_LABEL.test(visibleText)) reasons.add('ad-identifier');
+  return [...reasons];
 }
 
 function placementType(node: ViewNode, creativeText: string): AdPlacementType {

@@ -57,6 +57,12 @@ test('captures sponsored placements with bounds and analytics expectations', () 
       placement_group_id: 'plp:featured_products:featured-products-sponsored-lenovo-yoga-slim-7x-14-2k-oled-touchscreen-laptop',
       clickable: true,
       analytics_expected: ['ad_impression', 'ad_click'],
+      source: {
+        identifier: null,
+        resourceId: null,
+        ancestry: [],
+      },
+      evidence: ['sponsored-label'],
     },
   ]);
 });
@@ -134,6 +140,75 @@ test('classifies IAB-style mobile display formats from ad dimensions', () => {
     'leaderboard_320x100',
     'panel_300x250',
   ]);
+});
+
+test('preserves source identifiers, ancestry, and detection evidence', () => {
+  const tree: ViewNode[] = [
+    node({
+      type: 'android.view.View',
+      identifier: 'HomeRoot-TestID',
+      children: [
+        node({
+          type: 'android.view.View',
+          identifier: 'Generic-Custom-AdBanner-Component-TestID',
+          resourceId: 'com.bestbuy.android:id/home_ad',
+          text: 'Save $80 on JBL Tour Pro 3',
+          bounds: { x: 0, y: 100, width: 320, height: 50 },
+        }),
+      ],
+    }),
+  ];
+
+  const placements = captureAdPlacementsFromTree(tree, {
+    screen: 'Home',
+    query: '',
+    placementName: 'home_sweep_0',
+  });
+
+  expect(placements).toHaveLength(1);
+  expect(placements[0]).toMatchObject({
+    source: {
+      identifier: 'Generic-Custom-AdBanner-Component-TestID',
+      resourceId: 'com.bestbuy.android:id/home_ad',
+      ancestry: ['HomeRoot-TestID'],
+    },
+    evidence: ['ad-identifier'],
+  });
+});
+
+test('preserves a shared sponsored ancestor for carousel child records', () => {
+  const tree: ViewNode[] = [
+    node({
+      type: 'android.view.View',
+      identifier: 'Sponsored-Layout-Container-TestID',
+      children: [
+        node({
+          type: 'android.view.View',
+          identifier: 'Sponsored-Carousel-Item-TestID-0',
+          label: 'Microsoft - Surface Laptop',
+        }),
+        node({
+          type: 'android.view.View',
+          identifier: 'Sponsored-Carousel-Item-TestID-1',
+          label: 'Lenovo - Yoga 7i 2-in-1',
+        }),
+      ],
+    }),
+  ];
+
+  const placements = captureAdPlacementsFromTree(tree, {
+    screen: 'Home',
+    query: '',
+    placementName: 'home_sweep_10',
+  });
+
+  const childRecords = placements.filter((placement) =>
+    placement.label.includes('Microsoft') || placement.label.includes('Lenovo'));
+  expect(childRecords).toHaveLength(2);
+  expect(childRecords.every((placement) =>
+    placement.source.ancestry.includes('Sponsored-Layout-Container-TestID'))).toBe(true);
+  expect(childRecords.every((placement) =>
+    placement.evidence.includes('sponsored-identifier'))).toBe(true);
 });
 
 test('ignores non-ad text that merely contains best buy marketing copy', () => {
