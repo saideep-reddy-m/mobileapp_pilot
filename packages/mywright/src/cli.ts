@@ -27,6 +27,13 @@ const program = new Command();
 program.name('mywright');
 program.version(_pkg.version);
 
+// Commander accumulator for repeatable single-value options. Unlike a
+// variadic option (`<name...>`), this never swallows following positional
+// args, e.g. `mywright test --project android src/foo.test.ts`.
+function collect(value: string, previous: string[]): string[] {
+  return [...previous, value];
+}
+
 // ── test ───────────────────────────────────────────────────────────────
 program
   .command('test [test-filter...]')
@@ -35,7 +42,7 @@ program
   .option('--reporter <reporter>', 'reporter to use (e.g. list, html, json)')
   .option('--grep <grep>', 'only run tests matching this regex')
   .option('--grep-invert <grep>', 'only run tests NOT matching this regex')
-  .option('--project <name...>', 'only run tests from specified projects')
+  .option('--project <name>', 'only run tests from the specified project (repeatable)', collect, [])
   .option('--retries <retries>', 'maximum retry count for flaky tests')
   .option('--timeout <timeout>', 'test timeout in milliseconds')
   .option('--workers <workers>', 'number of concurrent workers')
@@ -91,7 +98,7 @@ program
     c.cliArgs = args;
     if (opts.grep) c.cliGrep = opts.grep;
     if (opts.grepInvert) c.cliGrepInvert = opts.grepInvert;
-    if (opts.project) c.cliProjectFilter = opts.project;
+    if ((opts.project as string[]).length > 0) c.cliProjectFilter = opts.project;
     if (opts.list) c.cliListOnly = true;
     if (opts.passWithNoTests) c.cliPassWithNoTests = true;
 
