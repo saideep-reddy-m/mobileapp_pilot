@@ -34,6 +34,8 @@ const config: MobilewrightConfig = defineConfig({
   testMatch: '**/*.test.ts',
   retries: 0,
   timeout: 60_000,
+  // reporter intentionally omitted: defineConfig defaults to
+  // list + html (outputFolder: mywright-report, open: never).
   deviceId: process.env['MOBILEWRIGHT_DEVICE_ID'],
   deviceName: resolveDeviceName(),
 
