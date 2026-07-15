@@ -1,4 +1,6 @@
 import { test, expect } from '@mywright/test';
+import type { ViewNode } from '@mywright/protocol';
+import { accessibleText, flattenTree } from '../lib/ad-placement.js';
 import { sweepPage } from '../lib/page-sweep.js';
 
 const BESTBUY_BUNDLE_ID = 'com.bestbuy.android';
@@ -30,7 +32,7 @@ test.use({ platform: 'android' });
 const COLD_START_TIMEOUT_MS = 60_000;
 
 test.describe('Best Buy Android home', () => {
-  test.describe.configure({ timeout: 180_000 });
+  test.describe.configure({ timeout: 300_000 });
 
   test.beforeEach(async ({ device, screen }) => {
     await device.terminateApp(BESTBUY_BUNDLE_ID).catch(() => {});
@@ -64,7 +66,7 @@ test.describe('Best Buy Android home', () => {
       screenSize: () => device.screenSize(),
       pageName: 'Home',
       maxSweeps: 12,
-      settleMs: 300,
+      settleMs: 800,
     }, testInfo);
 
     await testInfo.attach('bestbuy-home-sweep-summary.json', {
@@ -77,6 +79,7 @@ test.describe('Best Buy Android home', () => {
       contentType: 'application/json',
     });
 
+    expect(isBestBuyHome(result.firstTree)).toBe(true);
     expect(result.sweepsPerformed).toBeGreaterThan(9);
     // A green run must mean evidence was captured: the Best Buy home always
     // carries at least one ad surface. Zero captures across a full-page sweep
@@ -85,3 +88,7 @@ test.describe('Best Buy Android home', () => {
     expect(result.placements.length).toBeGreaterThan(0);
   });
 });
+
+function isBestBuyHome(tree: ViewNode[]): boolean {
+  return flattenTree(tree).some((node) => accessibleText(node).includes('Search Best Buy'));
+}

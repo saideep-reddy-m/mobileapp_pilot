@@ -36,12 +36,15 @@ export interface SweepResult {
   sweepsPerformed: number
   endReason: SweepEndReason
   viewportsWithAds: number[]
+  firstTree: ViewNode[]
+  finalTree: ViewNode[]
 }
 
 const DEFAULT_MAX_SWEEPS = 30;
 const DEFAULT_SETTLE_MS = 800;
 const DEFAULT_OVERLAP_FRACTION = 0.2;
 const EMPTY_TREE_RETRIES = 3;
+const EMPTY_TREE_RETRY_DELAY_MS = 250;
 
 export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 'attach'>): Promise<SweepResult> {
   const maxSweeps = options.maxSweeps ?? DEFAULT_MAX_SWEEPS;
@@ -62,6 +65,8 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   let sweepsPerformed = 0;
   let endReason: SweepEndReason = 'max-sweeps';
   let lastAttachedSweep = -1;
+  let firstTree: ViewNode[] = [];
+  let finalTree: ViewNode[] = [];
 
   for (let sweepIndex = 0; sweepIndex < maxSweeps; sweepIndex++) {
     if (sweepIndex > 0) {
@@ -70,6 +75,11 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     }
 
     const tree = await readNonEmptyTree(options.screen);
+    if (sweepsPerformed === 0) {
+      firstTree = tree;
+      await attachTree(testInfo, options.pageName, 'first', firstTree);
+    }
+    finalTree = tree;
     sweepsPerformed += 1;
 
     const fingerprint = treeFingerprint(tree);
@@ -115,6 +125,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     }
   }
 
+  await attachTree(testInfo, options.pageName, 'final', finalTree);
   await testInfo.attach(`${slug(options.pageName)}-placements.json`, {
     body: JSON.stringify(placements, null, 2),
     contentType: 'application/json',
@@ -125,6 +136,8 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     sweepsPerformed,
     endReason,
     viewportsWithAds,
+    firstTree,
+    finalTree,
   };
 }
 
@@ -137,6 +150,8 @@ function dedupePlacements(
   const deduped: SweptAdPlacementRecord[] = [];
 
   for (const placement of candidates) {
+    // The same creative repeated in a later viewport is one placement record;
+    // identical creatives within the same viewport get occurrence indexes below.
     const baseKey = `${placement.label}|${placement.creative_text}|${placement.bounds.width}x${placement.bounds.height}`;
     const occurrence = occurrenceByBaseKey.get(baseKey) ?? 0;
     occurrenceByBaseKey.set(baseKey, occurrence + 1);
@@ -173,11 +188,26 @@ function containsFooterSentinel(tree: ViewNode[], footerSentinels: string[]): bo
 async function readNonEmptyTree(screen: SweepScreen): Promise<ViewNode[]> {
   let lastTree: ViewNode[] = [];
   for (let attempt = 0; attempt < EMPTY_TREE_RETRIES; attempt++) {
+    if (attempt > 0) {
+      await sleep(EMPTY_TREE_RETRY_DELAY_MS);
+    }
     const tree = await screen.viewTree();
     lastTree = tree;
     if (flattenTree(tree).length > 0) return tree;
   }
   return lastTree;
+}
+
+async function attachTree(
+  testInfo: Pick<TestInfo, 'attach'>,
+  pageName: string,
+  name: 'first' | 'final',
+  tree: ViewNode[],
+): Promise<void> {
+  await testInfo.attach(`${slug(pageName)}-${name}-tree.json`, {
+    body: JSON.stringify(tree, null, 2),
+    contentType: 'application/json',
+  });
 }
 
 async function attachScreenshot(

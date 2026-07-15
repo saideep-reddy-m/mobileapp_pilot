@@ -55,10 +55,10 @@ class FakeScreen implements SweepScreen {
 }
 
 class FakeTestInfo {
-  readonly attachments: Array<{ name: string; contentType?: string }> = [];
+  readonly attachments: Array<{ name: string; body?: Buffer | string; contentType?: string }> = [];
 
   async attach(name: string, attachment: { body?: Buffer | string; contentType?: string }): Promise<void> {
-    this.attachments.push({ name, contentType: attachment.contentType });
+    this.attachments.push({ name, body: attachment.body, contentType: attachment.contentType });
   }
 }
 
@@ -83,17 +83,25 @@ test('sweepPage captures through a footer sentinel and uses viewport-sized overl
   expect(result.endReason).toBe('footer-sentinel');
   expect(result.sweepsPerformed).toBe(3);
   expect(result.placements).toHaveLength(1);
+  expect(result.firstTree).toEqual([
+    node({ identifier: 'hero', text: 'hero', bounds: { x: 0, y: 100, width: 720, height: 300 } }),
+  ]);
+  expect(result.finalTree).toEqual([footerNode()]);
   expect(result.viewportsWithAds).toEqual([1]);
   expect(screen.swipes).toEqual([
     { direction: 'up', distance: 1024, startX: 360, startY: 1088 },
     { direction: 'up', distance: 1024, startX: 360, startY: 1088 },
   ]);
   expect(testInfo.attachments.map((attachment) => attachment.name)).toEqual([
+    'home-first-tree.json',
     'home-sweep0-screenshot',
     'home-sweep1-screenshot',
     'home-sweep2-screenshot',
+    'home-final-tree.json',
     'home-placements.json',
   ]);
+  expect(JSON.parse(String(testInfo.attachments[0]?.body))).toEqual(result.firstTree);
+  expect(JSON.parse(String(testInfo.attachments[4]?.body))).toEqual(result.finalTree);
 });
 
 test('sweepPage waits for two stable fingerprints and ignores system UI clock churn', async () => {

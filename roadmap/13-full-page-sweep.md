@@ -1,10 +1,11 @@
 # 13 — Full-Page Sweep (scroll-to-end placement capture on every page)
 
-**Status: BUILD SPEC — ready to implement.** Everything here derives from live runs
-against `com.bestbuy.android` v26.6.11 on the `Small_Phone` emulator (2026-07-14).
-The current home test sweeps a fixed 8 viewports; real pages need 15+ and ads exist
-in the footer, so "sweep until the page actually ends" must be a first-class, reusable
-primitive — not per-test loop code.
+**Status: SLICE 1 IMPLEMENTED — Home consumes `sweepPage()`, PLP next.** Everything
+here derives from live runs against `com.bestbuy.android` v26.6.11 on the
+`Small_Phone` emulator (2026-07-14). The original home test swept a fixed 8
+viewports; real pages need more coverage and ads exist below the fold, so "sweep
+until the page actually ends" is now a first-class, reusable primitive — not
+per-test loop code.
 
 ## 13.1 What exists (start here, don't rebuild)
 
@@ -22,9 +23,13 @@ primitive — not per-test loop code.
   - `dump ui` can return an empty tree mid-transition — treat as retryable.
   - Home has a fixed bottom-nav node named `Unified-Footer-Activity-Border-TestID`;
     do not use broad `Unified-Footer` matching as a page-footer sentinel.
-  - 2026-07-14 live check: Home did not stabilize after 20 direct mobilecli sweeps,
-    so the Home canary should use an explicit cap and report `max-sweeps` as a
-    bounded infinite/dynamic-feed outcome, not as a helper failure.
+  - 2026-07-14 live retest with `settleMs: 800`: Home still hit the explicit
+    `maxSweeps: 12` cap (`endReason: "max-sweeps"`) and found 16 placements across
+    ad viewports `[0, 5, 6, 10]`. Treat this as a bounded dynamic-feed outcome, not
+    as a helper failure.
+  - Direct `dump ui` latency ranges from roughly 2s to 22s in this environment;
+    keep this visible as a mobilecli-server investigation instead of burying it in
+    larger caps and timeouts forever.
   - **Stale `.js` siblings in `e2e/src` shadow `.ts` changes** — delete any before
     trusting a run (cleanup task pending).
 
@@ -49,6 +54,8 @@ export interface SweepResult {
   sweepsPerformed: number;
   endReason: 'stable-tree' | 'footer-sentinel' | 'max-sweeps';
   viewportsWithAds: number[];        // sweep indices that contained placements
+  firstTree: ViewNode[];             // identity + golden-corpus evidence
+  finalTree: ViewNode[];             // terminal viewport tree evidence
 }
 
 export async function sweepPage(opts: SweepOptions, testInfo: TestInfo): Promise<SweepResult>
@@ -62,10 +69,8 @@ capture evidence → `swipe('up')` → settle. Details below.
 - Swipe distance = `viewportHeight * (1 - overlapFraction)` — 20% overlap so content
   straddling a viewport boundary is never missed. Get viewport from
   `device.screenSize()` once, not hardcoded 600.
-- Swipe start point: horizontal center, vertical center — never near screen edges
-  (Android edge gestures) and never on a tappable row (center of a card can trigger
-  a press on release in some lists; mobilecli swipe is a drag, observed safe on home,
-  but keep start away from the bottom tab bar).
+- Swipe start point: horizontal center, 85% viewport height — below the content
+  center so RN list swipes are reliable, but still above the fixed bottom tab bar.
 - Before the sweep starts: the CALLER gates page readiness (each page object knows its
   own hydration signal). `sweepPage` itself only asserts the tree is non-empty.
 
@@ -73,10 +78,11 @@ capture evidence → `swipe('up')` → settle. Details below.
 
 Three signals, in priority order:
 
-1. **Footer sentinel** (strongest): if any node matches `footerSentinels`
-   (home: `Unified-Footer`-prefixed identifiers; also accept copyright/legal text like
-   "Best Buy" + "©"), finish this viewport's capture, then stop with
-   `endReason: 'footer-sentinel'`.
+1. **Footer sentinel** (strongest): if any node matches `footerSentinels`, finish
+   this viewport's capture, then stop with `endReason: 'footer-sentinel'`. Do not
+   use `Unified-Footer-Activity-Border-TestID` or broad `Unified-Footer` matching
+   for Home; live tree evidence showed that node is nested inside the fixed bottom
+   tab bar and is always on screen.
 2. **Stable tree ×2**: fingerprint unchanged for TWO consecutive sweeps (one is not
    enough — lazy-loading feeds pause while fetching, then grow). Fingerprint MUST
    exclude volatile nodes or it never stabilizes:
@@ -89,12 +95,19 @@ Three signals, in priority order:
    stops early reads as "no ads below", which is exactly the blindness this exists to
    prevent.
 
+Next PLP hardening task: add a scroll-progress end signal. Auto-rotating carousels
+can mutate text/children while scroll position is already stuck, so tree equality can
+confuse "no more scroll" with "content is still changing." Track the bottom-most
+identifiable node before/after the swipe and stop with `endReason: 'no-scroll-progress'`
+when it does not move.
+
 ## 13.5 Evidence & report budget
 
 30 sweeps × ~120KB PNG × N pages explodes the HTML report. Rules:
 
 - Always attach: `"<page>-placements.json"` (all deduped records, each with
-  `sweepIndex`), first-viewport screenshot, and the final (footer) viewport screenshot.
+  `sweepIndex`), `"<page>-first-tree.json"`, `"<page>-final-tree.json"`,
+  first-viewport screenshot, and the final viewport screenshot.
 - Attach full-viewport screenshots ONLY for sweeps where a NEW placement was found
   (`viewportsWithAds`), unless `attachEvery: true` (debug mode).
 - Per-placement crop: when the node has an `identifier`, crop via
@@ -115,7 +128,9 @@ produce distinct `creative_text` → correctly counted as separate placements.
    cap (`maxSweeps: 12` in the current emulator canary) and no broad
    `Unified-Footer` sentinel. Verify live: expect ≥1 placement and >9 sweeps
    performed (the old cap was cutting off real page). `endReason: 'max-sweeps'`
-   is acceptable for Home because the feed is dynamic/infinite in observed runs.
+   is acceptable for Home because the feed is dynamic in observed runs. DONE on
+   2026-07-14 with `settleMs: 800`: 12 sweeps, 16 placements, ad viewports
+   `[0, 5, 6, 10]`.
 2. Unit tests (`page-sweep.test.ts`, no device — synthetic `ViewNode[]` sequences,
    fake screen object): fingerprint excludes systemui/clock; stable×2 stop; footer
    sentinel stop; cap stop with truncation flag; overlap dedupe; same-viewport
@@ -130,9 +145,9 @@ produce distinct `creative_text` → correctly counted as separate placements.
 ## 13.8 Acceptance criteria
 
 - Home run: sweeps > 9, ≥1 placement (Klarna-class banner or equivalent sponsored
-  home surface), first/final/ad viewport screenshots present in report, `npm run
-  lint` clean. `max-sweeps` is acceptable when the configured cap is explicit and
-  captured in the summary JSON.
+  home surface), first/final tree attachments, first/final/ad viewport screenshots
+  present in report, `npm run lint` clean. `max-sweeps` is acceptable when the
+  configured cap is explicit and captured in the summary JSON.
 - Unit suite green without a device.
 - Report for a 20+ sweep run stays under ~5MB (spot-check `mywright-report/` size).
 - No stale `.js` siblings under `e2e/src` after the build (`find e2e/src -name '*.js'`
