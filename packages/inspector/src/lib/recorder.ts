@@ -1,6 +1,10 @@
 import type { Device } from '@mywright/core';
 import type { ScreenSize, SwipeDirection, SwipeOptions, ViewNode } from '@mywright/protocol';
 import { deriveLocator, type Locator } from './locator-derivation.js';
+import { logger } from './logger.js';
+
+const SNAPSHOT_MAX_RETRIES = 3;
+const SNAPSHOT_RETRY_DELAY_MS = 1500;
 
 export type RecordedAction =
   | { type: 'tap'; x: number; y: number }
@@ -24,7 +28,10 @@ export interface RecordedStep {
   action: RecordedAction;
   target: RecordedTarget | null;
   before: RecorderSnapshot;
-  after: RecorderSnapshot;
+  /** Null when the after-snapshot could not be captured (see afterCaptureFailed). */
+  after: RecorderSnapshot | null;
+  /** Set when the action executed but the after-snapshot failed all retry attempts. */
+  afterCaptureFailed?: boolean;
 }
 
 export interface RecorderSession {
@@ -35,6 +42,7 @@ export interface RecorderSession {
 
 export interface RecorderOptions {
   settleMs?: number;
+  snapshotRetryDelayMs?: number;
 }
 
 export class RecorderError extends Error {
@@ -47,9 +55,11 @@ export class RecorderError extends Error {
 export class Recorder {
   #session: RecorderSession | null = null;
   readonly #settleMs: number;
+  readonly #snapshotRetryDelayMs: number;
 
   constructor(options: RecorderOptions = {}) {
     this.#settleMs = options.settleMs ?? 800;
+    this.#snapshotRetryDelayMs = options.snapshotRetryDelayMs ?? SNAPSHOT_RETRY_DELAY_MS;
   }
 
   get activeSession(): RecorderSession | null {
@@ -73,13 +83,24 @@ export class Recorder {
       throw new RecorderError('No recording in progress');
     }
 
-    const before = await captureSnapshot(device);
+    // The action hasn't executed yet, so a before-snapshot failure may still throw.
+    const before = await captureSnapshot(device, this.#snapshotRetryDelayMs);
     const target = action.type === 'tap' ? hitTest(before.tree, action.x, action.y) : null;
     await performAction(device, action);
     if (this.#settleMs > 0) {
       await new Promise(resolve => setTimeout(resolve, this.#settleMs));
     }
-    const after = await captureSnapshot(device);
+
+    // The action has executed on the device, so never drop the step: a failed
+    // after-snapshot is recorded as a degraded step rather than lost entirely.
+    let after: RecorderSnapshot | null = null;
+    let afterCaptureFailed = false;
+    try {
+      after = await captureSnapshot(device, this.#snapshotRetryDelayMs);
+    } catch (err) {
+      logger.warn(`After-snapshot failed, recording degraded step: ${(err as Error).message}`);
+      afterCaptureFailed = true;
+    }
 
     const step: RecordedStep = {
       sequence: this.#session.steps.length,
@@ -88,6 +109,7 @@ export class Recorder {
       target,
       before,
       after,
+      ...(afterCaptureFailed ? { afterCaptureFailed: true } : {}),
     };
     this.#session.steps.push(step);
     return step;
@@ -107,7 +129,34 @@ export function sessionToJsonl(session: RecorderSession): string {
   return session.steps.map((step) => JSON.stringify(step)).join('\n');
 }
 
-async function captureSnapshot(device: Device): Promise<RecorderSnapshot> {
+/**
+ * Capture screenshot + view tree + screen size, retrying up to SNAPSHOT_MAX_RETRIES times.
+ * An empty view tree (drivers can return one mid-transition) is treated as retryable;
+ * on the final attempt whatever came back is accepted rather than dropping the snapshot.
+ */
+async function captureSnapshot(device: Device, retryDelayMs: number): Promise<RecorderSnapshot> {
+  let lastErr: unknown;
+  for (let i = 0; i < SNAPSHOT_MAX_RETRIES; i++) {
+    const isLastAttempt = i === SNAPSHOT_MAX_RETRIES - 1;
+    try {
+      const snapshot = await captureSnapshotOnce(device);
+      if (snapshot.tree.length > 0 || isLastAttempt) {
+        return snapshot;
+      }
+      lastErr = new Error('View tree is empty');
+    } catch (err) {
+      lastErr = err;
+      if (isLastAttempt) {
+        throw err;
+      }
+    }
+    logger.warn(`Snapshot attempt ${i + 1}/${SNAPSHOT_MAX_RETRIES} failed: ${(lastErr as Error).message}`);
+    await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+  }
+  throw lastErr;
+}
+
+async function captureSnapshotOnce(device: Device): Promise<RecorderSnapshot> {
   const [screenshotBuffer, tree, screen] = await Promise.all([
     device.screen.screenshot(),
     device.screen.viewTree(),
@@ -116,7 +165,7 @@ async function captureSnapshot(device: Device): Promise<RecorderSnapshot> {
   return {
     screenshot: screenshotBuffer.toString('base64'),
     screen,
-    tree,
+    tree: tree ?? [],
   };
 }
 
