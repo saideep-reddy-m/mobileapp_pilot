@@ -23,10 +23,10 @@ per-test loop code.
   - `dump ui` can return an empty tree mid-transition — treat as retryable.
   - Home has a fixed bottom-nav node named `Unified-Footer-Activity-Border-TestID`;
     do not use broad `Unified-Footer` matching as a page-footer sentinel.
-  - 2026-07-14 live retest with `settleMs: 800`: Home still hit the explicit
-    `maxSweeps: 12` cap (`endReason: "max-sweeps"`) and found 16 placements across
-    ad viewports `[0, 5, 6, 10]`. Treat this as a bounded dynamic-feed outcome, not
-    as a helper failure.
+  - 2026-07-14 live retest with `settleMs: 800`: the first `maxSweeps: 12` canary
+    only covered about half of Home. Raise Home's explicit canary cap to
+    `maxSweeps: 24` and require at least 20 sweeps before calling the run useful.
+    Treat `max-sweeps` as a bounded dynamic-feed outcome, not as a helper failure.
   - Direct `dump ui` latency ranges from roughly 2s to 22s in this environment;
     keep this visible as a mobilecli-server investigation instead of burying it in
     larger caps and timeouts forever.
@@ -125,12 +125,12 @@ produce distinct `creative_text` → correctly counted as separate placements.
 ## 13.7 Rollout order (each step runnable + verifiable live)
 
 1. Extract `sweepPage()` from the home test; home test consumes it with a bounded
-   cap (`maxSweeps: 12` in the current emulator canary) and no broad
+   cap (`maxSweeps: 24` in the current emulator canary) and no broad
    `Unified-Footer` sentinel. Verify live: expect ≥1 placement and >9 sweeps
    performed (the old cap was cutting off real page). `endReason: 'max-sweeps'`
    is acceptable for Home because the feed is dynamic in observed runs. DONE on
-   2026-07-14 with `settleMs: 800`: 12 sweeps, 16 placements, ad viewports
-   `[0, 5, 6, 10]`.
+   2026-07-14 with `settleMs: 800`: 24-sweep capture passed in 1.3m after a red
+   guard confirmed the old 12-sweep cap failed the new 20-sweep floor.
 2. Unit tests (`page-sweep.test.ts`, no device — synthetic `ViewNode[]` sequences,
    fake screen object): fingerprint excludes systemui/clock; stable×2 stop; footer
    sentinel stop; cap stop with truncation flag; overlap dedupe; same-viewport
@@ -144,7 +144,7 @@ produce distinct `creative_text` → correctly counted as separate placements.
 
 ## 13.8 Acceptance criteria
 
-- Home run: sweeps > 9, ≥1 placement (Klarna-class banner or equivalent sponsored
+- Home run: sweeps ≥ 20, ≥1 placement (Klarna-class banner or equivalent sponsored
   home surface), first/final tree attachments, first/final/ad viewport screenshots
   present in report, `npm run lint` clean. `max-sweeps` is acceptable when the
   configured cap is explicit and captured in the summary JSON.

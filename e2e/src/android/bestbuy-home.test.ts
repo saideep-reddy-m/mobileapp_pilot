@@ -14,6 +14,8 @@ const HOME_CART_BUTTON = 'cartButton-UnifiedHeader-TestID';
 // First hydrated body block — the signal that home content (not just the
 // header chrome) has finished loading past the splash animation.
 const HOME_STORY_BLOCK = 'story-boundary';
+const HOME_SWEEP_CAP = 24;
+const HOME_MIN_FULL_PAGE_SWEEPS = 20;
 const TAB_BAR_ITEMS = [
   'bottomTabItem-Home',
   'bottomTabItem-Products',
@@ -65,7 +67,7 @@ test.describe('Best Buy Android home', () => {
       screen,
       screenSize: () => device.screenSize(),
       pageName: 'Home',
-      maxSweeps: 12,
+      maxSweeps: HOME_SWEEP_CAP,
       settleMs: 800,
     }, testInfo);
 
@@ -80,7 +82,7 @@ test.describe('Best Buy Android home', () => {
     });
 
     expect(isBestBuyHome(result.firstTree)).toBe(true);
-    expect(result.sweepsPerformed).toBeGreaterThan(9);
+    expect(result.sweepsPerformed).toBeGreaterThanOrEqual(HOME_MIN_FULL_PAGE_SWEEPS);
     // A green run must mean evidence was captured: the Best Buy home always
     // carries at least one ad surface. Zero captures across a full-page sweep
     // means our detection went blind (regex/id drift), which is exactly what
