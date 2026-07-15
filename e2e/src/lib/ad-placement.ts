@@ -2,6 +2,17 @@ import type { Bounds, ViewNode } from '@mywright/protocol';
 
 const AD_LABEL = /\b(ad|advert|advertisement|sponsored|promoted)\b/i;
 
+// Identifiers use camelCase/kebab-case ("Generic-Custom-AdBanner-Component-TestID"),
+// where \b(ad)\b never matches — "Ad" is glued to the next word. Match known
+// ad-ish identifier fragments instead. Deliberately NOT a bare /ad/i: that would
+// false-positive on e.g. "Header".
+const AD_IDENTIFIER = /(ad[-_]?banner|ad[-_]?placement|ad[-_]?slot|sponsor|advert|promot)/i;
+
+export function isAdNode(node: ViewNode): boolean {
+  const identifiers = [node.identifier, node.resourceId].filter(Boolean).join(' ');
+  return AD_IDENTIFIER.test(identifiers) || AD_LABEL.test(accessibleText(node));
+}
+
 export interface PlacementContext {
   screen: string;
   query: string;
@@ -25,7 +36,7 @@ export function captureAdPlacementsFromTree(
 ): AdPlacementRecord[] {
   const nodes = flattenTree(tree);
   return nodes
-    .filter((node) => AD_LABEL.test(accessibleText(node)))
+    .filter(isAdNode)
     .map((node) => ({
       screen: context.screen,
       query: context.query,
