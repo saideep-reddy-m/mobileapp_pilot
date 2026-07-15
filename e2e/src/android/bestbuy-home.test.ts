@@ -1,9 +1,11 @@
 import { test, expect } from '@mywright/test';
 import type { ViewNode } from '@mywright/protocol';
 import { accessibleText, flattenTree } from '../lib/ad-placement.js';
+import { buildAdSweepReport } from '../lib/ad-sweep-report.js';
 import { sweepPage } from '../lib/page-sweep.js';
 
 const BESTBUY_BUNDLE_ID = 'com.bestbuy.android';
+const BESTBUY_APP_VERSION = '26.6.11';
 
 // Identifiers below were read directly off a running com.bestbuy.android
 // (v26.6.11) home screen via `mobilecli dump ui` -- the app ships React
@@ -72,13 +74,18 @@ test.describe('Best Buy Android home', () => {
       settleMs: 800,
     }, testInfo);
 
-    await testInfo.attach('bestbuy-home-sweep-summary.json', {
-      body: JSON.stringify({
-        sweepsPerformed: result.sweepsPerformed,
-        endReason: result.endReason,
-        placementsFound: result.placements.length,
-        viewportsWithAds: result.viewportsWithAds,
-      }, null, 2),
+    const timestamp = new Date().toISOString();
+    const report = buildAdSweepReport(result, {
+      runId: `bestbuy-home-${timestamp.replace(/[^0-9]/g, '')}`,
+      timestamp,
+      appBundleId: BESTBUY_BUNDLE_ID,
+      appVersion: BESTBUY_APP_VERSION,
+      page: 'Home',
+      query: '',
+      configuredMaxSweeps: HOME_SWEEP_CAP,
+    });
+    await testInfo.attach('bestbuy-home-ad-report-v1.json', {
+      body: JSON.stringify(report, null, 2),
       contentType: 'application/json',
     });
 

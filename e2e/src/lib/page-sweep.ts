@@ -29,7 +29,13 @@ export interface SweepOptions {
   attachEvery?: boolean
 }
 
-export type SweepEndReason = 'stable-tree' | 'footer-sentinel' | 'no-scroll-progress' | 'max-sweeps';
+export type SweepEndReason =
+  | 'stable-tree'
+  | 'footer-sentinel'
+  | 'no-scroll-progress'
+  | 'max-sweeps'
+  | 'loading-timeout'
+  | 'tree-unavailable';
 
 export interface SweptPlacementObservation {
   sweepIndex: number
