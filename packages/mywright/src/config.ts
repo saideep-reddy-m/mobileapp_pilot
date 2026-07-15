@@ -150,6 +150,9 @@ export function toArray<T>(value: T | T[] | undefined): T[] {
   return Array.isArray(value) ? value : [value];
 }
 
+/** HTML report output folder — must match HTML_REPORT_DIR in cli.ts. */
+const HTML_REPORT_DIR = 'mywright-report';
+
 function normalizeReporters(
   reporter: MobilewrightConfig['reporter'],
 ): Array<[string] | [string, unknown]> {
@@ -160,6 +163,26 @@ function normalizeReporters(
     return [[reporter]];
   }
   return reporter;
+}
+
+/**
+ * Default the reporter when unset (list + html into mywright-report), and
+ * point any user-supplied html reporter at mywright-report unless the user
+ * explicitly chose their own outputFolder/open.
+ */
+function applyReporterDefaults(
+  reporter: MobilewrightConfig['reporter'],
+): Array<[string] | [string, unknown]> {
+  if (reporter === undefined) {
+    return [['list'], ['html', { outputFolder: HTML_REPORT_DIR, open: 'never' }]];
+  }
+  return normalizeReporters(reporter).map((entry) => {
+    const [name, options] = entry;
+    if (name !== 'html') {
+      return entry;
+    }
+    return ['html', { outputFolder: HTML_REPORT_DIR, open: 'never', ...(options as object | undefined) }];
+  });
 }
 
 function injectUploadReporter(config: MobilewrightConfig): MobilewrightConfig {
@@ -206,6 +229,7 @@ export function defineConfig(config: MobilewrightConfig): MobilewrightConfig {
   const base: MobilewrightConfig = {
     workers: 1,
     ...config,
+    reporter: applyReporterDefaults(config.reporter),
     globalSetup: userSetups.length > 0 ? [ourSetup, ...userSetups] : ourSetup,
     globalTeardown: userTeardowns.length > 0 ? [...userTeardowns, ourTeardown] : ourTeardown,
   };

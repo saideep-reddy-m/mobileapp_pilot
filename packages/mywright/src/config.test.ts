@@ -122,7 +122,9 @@ test('defineConfig injects upload reporter by default when testResult is absent'
 
 test('defineConfig does not inject upload reporter for mobilecli driver', () => {
   const config = defineConfig({ driver: { type: 'mobilecli' } });
-  expect(config.reporter).toBeUndefined();
+  const reporters = config.reporter as Array<[string] | [string, unknown]>;
+  const names = reporters.map((r) => r[0]);
+  expect(names.some((n) => String(n).includes('driver-mobilenext'))).toBe(false);
 });
 
 test('defineConfig preserves existing array reporters when injecting', () => {
@@ -147,6 +149,55 @@ test('defineConfig normalizes string reporter to array form before injecting', (
   const names = reporters.map((r) => r[0]);
   expect(names).toContain('html');
   expect(names.some((n) => String(n).includes('driver-mobilenext'))).toBe(true);
+});
+
+test('defineConfig defaults reporter to list + html into mywright-report when unset', () => {
+  const config = defineConfig({});
+  const reporters = config.reporter as Array<[string] | [string, unknown]>;
+  expect(reporters).toEqual([
+    ['list'],
+    ['html', { outputFolder: 'mywright-report', open: 'never' }],
+  ]);
+});
+
+test('defineConfig injects outputFolder into user-supplied string html reporter', () => {
+  const config = defineConfig({ reporter: 'html' });
+  const reporters = config.reporter as Array<[string] | [string, unknown]>;
+  expect(reporters).toEqual([
+    ['html', { outputFolder: 'mywright-report', open: 'never' }],
+  ]);
+});
+
+test('defineConfig respects user-supplied html outputFolder', () => {
+  const config = defineConfig({ reporter: [['html', { outputFolder: 'custom' }]] });
+  const reporters = config.reporter as Array<[string, unknown]>;
+  const opts = reporters[0][1] as { outputFolder: string; open: string };
+  expect(opts.outputFolder).toBe('custom');
+  expect(opts.open).toBe('never');
+});
+
+test('defineConfig respects user-supplied html open option', () => {
+  const config = defineConfig({ reporter: [['html', { open: 'always' }]] });
+  const reporters = config.reporter as Array<[string, unknown]>;
+  const opts = reporters[0][1] as { outputFolder: string; open: string };
+  expect(opts.outputFolder).toBe('mywright-report');
+  expect(opts.open).toBe('always');
+});
+
+test('defineConfig does not force-add html when user opted for list only', () => {
+  const config = defineConfig({ reporter: [['list']] });
+  expect(config.reporter).toEqual([['list']]);
+});
+
+test('defineConfig appends upload reporter after defaulted reporters for mobilenext', () => {
+  const config = defineConfig({ driver: { type: 'mobilenext', apiKey: 'key' } });
+  const reporters = config.reporter as Array<[string] | [string, unknown]>;
+  const names = reporters.map((r) => r[0]);
+  expect(names[0]).toBe('list');
+  expect(names[1]).toBe('html');
+  expect((reporters[1][1] as { outputFolder: string }).outputFolder).toBe('mywright-report');
+  expect(names[2]).toBe('json');
+  expect(String(names[3])).toContain('driver-mobilenext');
 });
 
 test('defineConfig preserves use.actionTimeout', () => {

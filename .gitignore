@@ -8,6 +8,7 @@ dist/
 # Test and coverage outputs
 coverage
 playwright-report
+mywright-report
 test-results/
 
 # OS and editor files
