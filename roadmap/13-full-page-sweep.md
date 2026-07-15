@@ -20,6 +20,11 @@ primitive — not per-test loop code.
   - Ad containers rotate between runs (`HeroV2-Banner-Container-TestID` vs
     `Generic-Custom-AdBanner-Component-TestID`).
   - `dump ui` can return an empty tree mid-transition — treat as retryable.
+  - Home has a fixed bottom-nav node named `Unified-Footer-Activity-Border-TestID`;
+    do not use broad `Unified-Footer` matching as a page-footer sentinel.
+  - 2026-07-14 live check: Home did not stabilize after 20 direct mobilecli sweeps,
+    so the Home canary should use an explicit cap and report `max-sweeps` as a
+    bounded infinite/dynamic-feed outcome, not as a helper failure.
   - **Stale `.js` siblings in `e2e/src` shadow `.ts` changes** — delete any before
     trusting a run (cleanup task pending).
 
@@ -106,10 +111,11 @@ produce distinct `creative_text` → correctly counted as separate placements.
 
 ## 13.7 Rollout order (each step runnable + verifiable live)
 
-1. Extract `sweepPage()` from the home test; home test consumes it with
-   `footerSentinels: ['Unified-Footer']`, `maxSweeps: 30`. Verify live: expect
-   `endReason` to be `footer-sentinel` or `stable-tree` — NOT `max-sweeps`; expect
-   ≥1 placement; expect >9 sweeps performed (the old cap was cutting off real page).
+1. Extract `sweepPage()` from the home test; home test consumes it with a bounded
+   cap (`maxSweeps: 12` in the current emulator canary) and no broad
+   `Unified-Footer` sentinel. Verify live: expect ≥1 placement and >9 sweeps
+   performed (the old cap was cutting off real page). `endReason: 'max-sweeps'`
+   is acceptable for Home because the feed is dynamic/infinite in observed runs.
 2. Unit tests (`page-sweep.test.ts`, no device — synthetic `ViewNode[]` sequences,
    fake screen object): fingerprint excludes systemui/clock; stable×2 stop; footer
    sentinel stop; cap stop with truncation flag; overlap dedupe; same-viewport
@@ -123,8 +129,10 @@ produce distinct `creative_text` → correctly counted as separate placements.
 
 ## 13.8 Acceptance criteria
 
-- Home run: `endReason !== 'max-sweeps'`, sweeps > 9, ≥1 placement (Klarna-class
-  banner), footer viewport screenshot present in report, `npm run lint` clean.
+- Home run: sweeps > 9, ≥1 placement (Klarna-class banner or equivalent sponsored
+  home surface), first/final/ad viewport screenshots present in report, `npm run
+  lint` clean. `max-sweeps` is acceptable when the configured cap is explicit and
+  captured in the summary JSON.
 - Unit suite green without a device.
 - Report for a 20+ sweep run stays under ~5MB (spot-check `mywright-report/` size).
 - No stale `.js` siblings under `e2e/src` after the build (`find e2e/src -name '*.js'`

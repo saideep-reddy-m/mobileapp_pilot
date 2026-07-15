@@ -52,3 +52,6 @@ examples/**/*.js
 examples/**/*.js.map
 examples/**/*.d.ts
 examples/**/*.d.ts.map
+
+# Hand-written declaration files — keep these
+!packages/*/src/playwright.d.ts

@@ -1,0 +1,162 @@
+import { test, expect } from '@playwright/test';
+import type { ScreenSize, ViewNode } from '@mywright/protocol';
+import { sweepPage, type SweepScreen } from './page-sweep.js';
+
+function node(overrides: Partial<ViewNode> & { type?: string } = {}): ViewNode {
+  return {
+    type: 'android.view.View',
+    isVisible: true,
+    isEnabled: true,
+    bounds: { x: 0, y: 0, width: 100, height: 44 },
+    children: [],
+    ...overrides,
+  };
+}
+
+function adNode(label: string, y: number, overrides: Partial<ViewNode> = {}): ViewNode {
+  return node({
+    type: 'android.widget.Button',
+    label,
+    identifier: `Generic-Custom-AdBanner-${label.replace(/\s+/g, '-')}`,
+    bounds: { x: 20, y, width: 300, height: 120 },
+    ...overrides,
+  });
+}
+
+function footerNode(): ViewNode {
+  return node({
+    identifier: 'Unified-Footer-Link-TestID',
+    text: 'Best Buy footer',
+    bounds: { x: 0, y: 900, width: 720, height: 80 },
+  });
+}
+
+class FakeScreen implements SweepScreen {
+  readonly swipes: Array<{ direction: 'up'; distance?: number; startX?: number; startY?: number }> = [];
+  readonly screenshotCalls: string[] = [];
+  #readIndex = 0;
+
+  constructor(private readonly trees: ViewNode[][]) {}
+
+  async viewTree(): Promise<ViewNode[]> {
+    const tree = this.trees[Math.min(this.#readIndex, this.trees.length - 1)]!;
+    this.#readIndex += 1;
+    return tree;
+  }
+
+  async screenshot(): Promise<Buffer> {
+    this.screenshotCalls.push('screen');
+    return Buffer.from('png');
+  }
+
+  async swipe(direction: 'up', opts?: { distance?: number; startX?: number; startY?: number }): Promise<void> {
+    this.swipes.push({ direction, ...opts });
+  }
+}
+
+class FakeTestInfo {
+  readonly attachments: Array<{ name: string; contentType?: string }> = [];
+
+  async attach(name: string, attachment: { body?: Buffer | string; contentType?: string }): Promise<void> {
+    this.attachments.push({ name, contentType: attachment.contentType });
+  }
+}
+
+const screenSize: ScreenSize = { width: 720, height: 1280, scale: 1 };
+
+test('sweepPage captures through a footer sentinel and uses viewport-sized overlap swipes', async () => {
+  const screen = new FakeScreen([
+    [node({ identifier: 'hero', text: 'hero', bounds: { x: 0, y: 100, width: 720, height: 300 } })],
+    [adNode('Sponsored', 420)],
+    [footerNode()],
+  ]);
+  const testInfo = new FakeTestInfo();
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, testInfo);
+
+  expect(result.endReason).toBe('footer-sentinel');
+  expect(result.sweepsPerformed).toBe(3);
+  expect(result.placements).toHaveLength(1);
+  expect(result.viewportsWithAds).toEqual([1]);
+  expect(screen.swipes).toEqual([
+    { direction: 'up', distance: 1024, startX: 360, startY: 1088 },
+    { direction: 'up', distance: 1024, startX: 360, startY: 1088 },
+  ]);
+  expect(testInfo.attachments.map((attachment) => attachment.name)).toEqual([
+    'home-sweep0-screenshot',
+    'home-sweep1-screenshot',
+    'home-sweep2-screenshot',
+    'home-placements.json',
+  ]);
+});
+
+test('sweepPage waits for two stable fingerprints and ignores system UI clock churn', async () => {
+  const content = node({ identifier: 'content-card', text: 'Same content', bounds: { x: 0, y: 200, width: 300, height: 80 } });
+  const withClock = (clock: string) => [
+    node({ identifier: 'com.android.systemui:id/clock', text: clock, bounds: { x: 10, y: 10, width: 60, height: 20 } }),
+    content,
+  ];
+  const screen = new FakeScreen([
+    withClock('7:40'),
+    withClock('7:41'),
+    withClock('7:42'),
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('stable-tree');
+  expect(result.sweepsPerformed).toBe(3);
+  expect(screen.swipes).toHaveLength(2);
+});
+
+test('sweepPage reports max-sweeps when no footer or stable tree appears', async () => {
+  const screen = new FakeScreen([
+    [node({ identifier: 'row-0', text: 'row 0', bounds: { x: 0, y: 100, width: 100, height: 50 } })],
+    [node({ identifier: 'row-1', text: 'row 1', bounds: { x: 0, y: 100, width: 100, height: 50 } })],
+    [node({ identifier: 'row-2', text: 'row 2', bounds: { x: 0, y: 100, width: 100, height: 50 } })],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'PLP',
+    maxSweeps: 3,
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('max-sweeps');
+  expect(result.sweepsPerformed).toBe(3);
+});
+
+test('sweepPage dedupes overlapping placements but preserves duplicate ads in the same viewport', async () => {
+  const firstAd = adNode('Sponsored', 300, { text: 'Klarna creative' });
+  const sameAdLower = adNode('Sponsored', 120, { text: 'Klarna creative' });
+  const duplicateSameViewport = adNode('Sponsored', 520, { text: 'Klarna creative' });
+  const screen = new FakeScreen([
+    [firstAd],
+    [sameAdLower, duplicateSameViewport],
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.placements).toHaveLength(2);
+  expect(result.placements.map((placement) => placement.sweepIndex)).toEqual([0, 1]);
+});
