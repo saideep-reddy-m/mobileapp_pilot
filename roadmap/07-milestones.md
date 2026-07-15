@@ -5,11 +5,11 @@ folding what was *learned* back into the affected chapters (see [README](README.
 
 | # | Milestone | Depends on | Effort | Status |
 |---|---|---|---|---|
-| 0 | **Spike:** mobilecli + real iPhone + Best Buy — confirm `getViewHierarchy()` sees the app; check for webview-opaque regions | — | ½ day | 🔶 |
-| 1 | **First useful version** (hand-written, no skills): search "laptop" → PLP sponsored detection → PDP detection → artifacts. Port of the Maps test. | 0 | 1 day | 🔶 |
+| 0 | **Spike:** mobilecli + real iPhone + Best Buy — confirm `getViewHierarchy()` sees the app; check for webview-opaque regions | — | ½ day | 🔶 (Android leg ✅ done — emulator + `com.bestbuy.android` v26.6.11 confirmed working via CLI, see [08 risk 1a](08-risks.md); iOS real-device leg still open) |
+| 1 | **First useful version** (hand-written, no skills): search "laptop" → PLP sponsored detection → PDP detection → artifacts. Port of the Maps test. | 0 | 1 day | 🔶 (native Android home test shipped and passing on emulator — `e2e/src/android/bestbuy-home.test.ts`: nav stability + home placement capture, hero-webview opacity documented; search→PLP→PDP legs still open) |
 | 2 | **Skill schema + runtime** (`@mywright/skills`: schema, SkillPage, chain resolution) | — | 3–4 days | ✅ |
 | 3 | **Recorder** (inspector record mode: tap-through capture → recording.jsonl) | 2 | 4–5 days | ✅ |
-| 4 | **Learner + generator** (segmentation, mining, merge, page-object emission, naming UI) | 3 | 5–7 days | 🔶 |
+| 4 | **Learner + generator** (segmentation, mining, merge, page-object emission, naming UI) | 3 | 5–7 days | ✅ (merge-into-existing-skills, navigation graph, and naming review shipped in `2e8f95f`/`2e92bef`/`cb85f02`; note: review/naming landed as a CLI flow in `mywright skills`, not the inspector UI originally planned — acceptable variation, revisit UI polish later) |
 | 5 | **Best Buy skills recorded**; rewrite milestone-1 test on skills; add home/cart/store | 4 | 2 days | ⬜ |
 | 6 | **Analytics fixture** (mitmproxy; pivot to debug console if cert-pinned) | 1 | 2–4 days | ⬜ |
 | 7 | **Self-healing loop** (`skills doctor`, drift reports, re-record prompts) | 5 | 3 days | ⬜ |

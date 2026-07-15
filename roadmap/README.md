@@ -20,6 +20,8 @@ and an autonomous loop that strengthens skills with every run.
 | 09 | [Future architecture](09-future-architecture.md) | What gets built on top of skills |
 | 10 | [Reliability & maintenance](10-reliability-maintenance.md) | Keeping framework and skills from rotting |
 | 11 | [Self-improvement loop](11-self-improvement-loop.md) | How the system learns and upgrades itself automatically |
+| 12 | [Run reports with evidence](12-run-reports.md) | Playwright-style HTML report + placement dashboard after every run |
+| 13 | [Full-page sweep](13-full-page-sweep.md) | **Build spec:** scroll every page to its true end (footer ads included) and capture placements per viewport |
 
 ## How this roadmap stays alive
 

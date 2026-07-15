@@ -1,0 +1,131 @@
+# 13 — Full-Page Sweep (scroll-to-end placement capture on every page)
+
+**Status: BUILD SPEC — ready to implement.** Everything here derives from live runs
+against `com.bestbuy.android` v26.6.11 on the `Small_Phone` emulator (2026-07-14).
+The current home test sweeps a fixed 8 viewports; real pages need 15+ and ads exist
+in the footer, so "sweep until the page actually ends" must be a first-class, reusable
+primitive — not per-test loop code.
+
+## 13.1 What exists (start here, don't rebuild)
+
+- `e2e/src/android/bestbuy-home.test.ts` — working sweep loop (fingerprint-stall
+  detection, dedupe, per-sweep screenshots). This logic MOVES into the shared helper
+  below; the test becomes a consumer.
+- `e2e/src/lib/ad-placement.ts` — `isAdNode` (identifier + label detection),
+  `captureAdPlacementsFromTree`, `flattenTree`, `accessibleText`.
+- Verified facts to honor:
+  - Home body hydrates AFTER the header (Lottie splash covers it) — callers must gate
+    readiness before sweeping (home: `story-boundary` visible).
+  - Banner creatives are WebView-opaque — crops are the evidence for WHAT an ad is.
+  - Ad containers rotate between runs (`HeroV2-Banner-Container-TestID` vs
+    `Generic-Custom-AdBanner-Component-TestID`).
+  - `dump ui` can return an empty tree mid-transition — treat as retryable.
+  - **Stale `.js` siblings in `e2e/src` shadow `.ts` changes** — delete any before
+    trusting a run (cleanup task pending).
+
+## 13.2 The primitive: `sweepPage()`
+
+New file `e2e/src/lib/page-sweep.ts`:
+
+```ts
+export interface SweepOptions {
+  screen: Screen;                    // the mywright screen fixture
+  pageName: string;                  // 'Home' | 'PLP' | 'PDP' | 'Store' | ...
+  query?: string;                    // search query context for records
+  maxSweeps?: number;                // SAFETY CAP ONLY, default 30 — hitting it is logged loudly, never silent
+  settleMs?: number;                 // default 800
+  overlapFraction?: number;          // default 0.2 — see 13.3 scroll mechanics
+  footerSentinels?: string[];        // identifiers/text that mean "true page end"
+  attachEvery?: boolean;             // default false — see 13.5 report budget
+}
+
+export interface SweepResult {
+  placements: AdPlacementRecord[];   // deduped, each with sweepIndex
+  sweepsPerformed: number;
+  endReason: 'stable-tree' | 'footer-sentinel' | 'max-sweeps';
+  viewportsWithAds: number[];        // sweep indices that contained placements
+}
+
+export async function sweepPage(opts: SweepOptions, testInfo: TestInfo): Promise<SweepResult>
+```
+
+Loop per sweep: `viewTree()` → fingerprint → end-check → detect placements → dedupe →
+capture evidence → `swipe('up')` → settle. Details below.
+
+## 13.3 Scroll mechanics
+
+- Swipe distance = `viewportHeight * (1 - overlapFraction)` — 20% overlap so content
+  straddling a viewport boundary is never missed. Get viewport from
+  `device.screenSize()` once, not hardcoded 600.
+- Swipe start point: horizontal center, vertical center — never near screen edges
+  (Android edge gestures) and never on a tappable row (center of a card can trigger
+  a press on release in some lists; mobilecli swipe is a drag, observed safe on home,
+  but keep start away from the bottom tab bar).
+- Before the sweep starts: the CALLER gates page readiness (each page object knows its
+  own hydration signal). `sweepPage` itself only asserts the tree is non-empty.
+
+## 13.4 End-of-page detection (the part the 8-cap got wrong)
+
+Three signals, in priority order:
+
+1. **Footer sentinel** (strongest): if any node matches `footerSentinels`
+   (home: `Unified-Footer`-prefixed identifiers; also accept copyright/legal text like
+   "Best Buy" + "©"), finish this viewport's capture, then stop with
+   `endReason: 'footer-sentinel'`.
+2. **Stable tree ×2**: fingerprint unchanged for TWO consecutive sweeps (one is not
+   enough — lazy-loading feeds pause while fetching, then grow). Fingerprint MUST
+   exclude volatile nodes or it never stabilizes:
+   - drop every node whose `resourceId`/`identifier` starts with `com.android.systemui`
+     (status bar clock changes every minute — observed `7:42` in captured trees)
+   - drop nodes with no identifier AND no text
+   - fingerprint = `identifier|text@y` joined, same as the current test.
+3. **maxSweeps cap** (default 30): a runaway guard for infinite feeds. On hitting it,
+   `endReason: 'max-sweeps'` and the record notes truncation — a sweep that silently
+   stops early reads as "no ads below", which is exactly the blindness this exists to
+   prevent.
+
+## 13.5 Evidence & report budget
+
+30 sweeps × ~120KB PNG × N pages explodes the HTML report. Rules:
+
+- Always attach: `"<page>-placements.json"` (all deduped records, each with
+  `sweepIndex`), first-viewport screenshot, and the final (footer) viewport screenshot.
+- Attach full-viewport screenshots ONLY for sweeps where a NEW placement was found
+  (`viewportsWithAds`), unless `attachEvery: true` (debug mode).
+- Per-placement crop: when the node has an `identifier`, crop via
+  `screen.getByTestId(id).screenshot()` — but ONLY while the node is in the current
+  viewport (crop before swiping past it). Nodes identified by label/text only: skip
+  the crop in v1, record bounds (cropping by raw bounds needs an image library — defer).
+
+## 13.6 Dedupe across overlapping viewports
+
+Key = `label | creative_text | width x height` (bounds y shifts every sweep — never
+key on y). Two REAL identical banners in one viewport: disambiguate with an occurrence
+index within the same sweep. Carousel items that rotate creatives under one container id
+produce distinct `creative_text` → correctly counted as separate placements.
+
+## 13.7 Rollout order (each step runnable + verifiable live)
+
+1. Extract `sweepPage()` from the home test; home test consumes it with
+   `footerSentinels: ['Unified-Footer']`, `maxSweeps: 30`. Verify live: expect
+   `endReason` to be `footer-sentinel` or `stable-tree` — NOT `max-sweeps`; expect
+   ≥1 placement; expect >9 sweeps performed (the old cap was cutting off real page).
+2. Unit tests (`page-sweep.test.ts`, no device — synthetic `ViewNode[]` sequences,
+   fake screen object): fingerprint excludes systemui/clock; stable×2 stop; footer
+   sentinel stop; cap stop with truncation flag; overlap dedupe; same-viewport
+   duplicate handling.
+3. Wire into upcoming search→PLP test (PLP is an infinite feed — expect
+   `max-sweeps` there; sponsored PLP items ARE tree-labeled per the original plan, so
+   placement counts jump).
+4. Later (skills milestone 5+): `sweepPage` moves into the page-skill runtime as the
+   standard `capturePlacements()` action so every recorded page gets sweeping for free
+   (ties into ch. 06 helper and ch. 12 placement dashboard).
+
+## 13.8 Acceptance criteria
+
+- Home run: `endReason !== 'max-sweeps'`, sweeps > 9, ≥1 placement (Klarna-class
+  banner), footer viewport screenshot present in report, `npm run lint` clean.
+- Unit suite green without a device.
+- Report for a 20+ sweep run stays under ~5MB (spot-check `mywright-report/` size).
+- No stale `.js` siblings under `e2e/src` after the build (`find e2e/src -name '*.js'`
+  → empty).
