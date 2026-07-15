@@ -25,7 +25,7 @@ export interface SweepOptions {
   attachEvery?: boolean
 }
 
-export type SweepEndReason = 'stable-tree' | 'footer-sentinel' | 'max-sweeps';
+export type SweepEndReason = 'stable-tree' | 'footer-sentinel' | 'no-scroll-progress' | 'max-sweeps';
 
 export type SweptAdPlacementRecord = AdPlacementRecord & {
   sweepIndex: number
@@ -45,6 +45,10 @@ const DEFAULT_SETTLE_MS = 800;
 const DEFAULT_OVERLAP_FRACTION = 0.2;
 const EMPTY_TREE_RETRIES = 3;
 const EMPTY_TREE_RETRY_DELAY_MS = 250;
+const NO_SCROLL_PROGRESS_LIMIT = 2;
+const SCROLL_PROGRESS_TOLERANCE_PX = 2;
+const CONTENT_TOP_FRACTION = 0.25;
+const CONTENT_BOTTOM_FRACTION = 0.88;
 
 export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 'attach'>): Promise<SweepResult> {
   const maxSweeps = options.maxSweeps ?? DEFAULT_MAX_SWEEPS;
@@ -62,6 +66,8 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   const seenPlacementKeys = new Set<string>();
   let previousFingerprint = '';
   let stableFingerprintCount = 0;
+  let previousAnchorPositions = new Map<string, number[]>();
+  let noScrollProgressCount = 0;
   let sweepsPerformed = 0;
   let endReason: SweepEndReason = 'max-sweeps';
   let lastAttachedSweep = -1;
@@ -82,13 +88,26 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     finalTree = tree;
     sweepsPerformed += 1;
 
+    const loading = flattenTree(tree).some(isLoadingNode);
     const fingerprint = treeFingerprint(tree);
-    if (fingerprint === previousFingerprint) {
+    if (loading) {
+      stableFingerprintCount = 0;
+      previousFingerprint = '';
+    } else if (fingerprint === previousFingerprint) {
       stableFingerprintCount += 1;
+      previousFingerprint = fingerprint;
     } else {
       stableFingerprintCount = 0;
+      previousFingerprint = fingerprint;
     }
-    previousFingerprint = fingerprint;
+
+    const anchorPositions = contentAnchorPositions(tree, size);
+    if (hasNoScrollProgress(previousAnchorPositions, anchorPositions)) {
+      noScrollProgressCount += 1;
+    } else {
+      noScrollProgressCount = 0;
+    }
+    previousAnchorPositions = anchorPositions;
 
     const found = captureAdPlacementsFromTree(tree, {
       screen: options.pageName,
@@ -108,6 +127,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
       newPlacements.length > 0 ||
       hasFooter ||
       stableFingerprintCount >= 2 ||
+      noScrollProgressCount >= NO_SCROLL_PROGRESS_LIMIT ||
       sweepIndex === maxSweeps - 1;
 
     if (shouldAttachScreenshot && lastAttachedSweep !== sweepIndex) {
@@ -121,6 +141,10 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     }
     if (stableFingerprintCount >= 2) {
       endReason = 'stable-tree';
+      break;
+    }
+    if (noScrollProgressCount >= NO_SCROLL_PROGRESS_LIMIT) {
+      endReason = 'no-scroll-progress';
       break;
     }
   }
@@ -171,6 +195,54 @@ function treeFingerprint(tree: ViewNode[]): string {
     .filter((node) => Boolean(node.identifier ?? node.resourceId ?? node.text))
     .map((node) => `${node.identifier ?? node.resourceId ?? ''}|${node.text ?? ''}@${node.bounds.y}`)
     .join('|');
+}
+
+function contentAnchorPositions(tree: ViewNode[], size: ScreenSize): Map<string, number[]> {
+  if (flattenTree(tree).some(isLoadingNode)) return new Map();
+
+  const minY = size.height * CONTENT_TOP_FRACTION;
+  const maxY = size.height * CONTENT_BOTTOM_FRACTION;
+  const positions = new Map<string, number[]>();
+
+  for (const node of flattenTree(tree)) {
+    if (isSystemUiNode(node) || !node.isVisible || node.bounds.width <= 0 || node.bounds.height <= 0) continue;
+    if (node.bounds.y < minY || node.bounds.y >= maxY) continue;
+
+    const identifier = node.identifier ?? node.resourceId;
+    const text = [node.label, node.text, node.value].filter(Boolean).join(' ').trim();
+    if (!identifier || !text) continue;
+
+    const key = `${identifier}|${text}`;
+    const existing = positions.get(key) ?? [];
+    existing.push(node.bounds.y);
+    positions.set(key, existing);
+  }
+
+  for (const values of positions.values()) values.sort((a, b) => a - b);
+  return positions;
+}
+
+function hasNoScrollProgress(previous: Map<string, number[]>, current: Map<string, number[]>): boolean {
+  let comparableAnchors = 0;
+
+  for (const [key, currentPositions] of current) {
+    const previousPositions = previous.get(key);
+    if (!previousPositions) continue;
+
+    const comparableCount = Math.min(previousPositions.length, currentPositions.length);
+    for (let index = 0; index < comparableCount; index++) {
+      comparableAnchors += 1;
+      if (Math.abs(currentPositions[index]! - previousPositions[index]!) > SCROLL_PROGRESS_TOLERANCE_PX) {
+        return false;
+      }
+    }
+  }
+
+  return comparableAnchors > 0;
+}
+
+function isLoadingNode(node: ViewNode): boolean {
+  return /skeleton|loading|spinner/i.test([node.identifier, node.resourceId].filter(Boolean).join(' '));
 }
 
 function isSystemUiNode(node: ViewNode): boolean {

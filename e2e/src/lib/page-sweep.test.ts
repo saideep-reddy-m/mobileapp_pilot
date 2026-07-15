@@ -128,6 +128,61 @@ test('sweepPage waits for two stable fingerprints and ignores system UI clock ch
   expect(screen.swipes).toHaveLength(2);
 });
 
+test('sweepPage stops after two swipes make no scroll progress despite carousel churn', async () => {
+  const stuckViewport = (carouselText: string) => [
+    node({
+      identifier: 'content-anchor',
+      text: 'Page content',
+      bounds: { x: 20, y: 700, width: 680, height: 100 },
+    }),
+    node({
+      identifier: 'rotating-carousel',
+      text: carouselText,
+      bounds: { x: 20, y: 400, width: 680, height: 200 },
+    }),
+  ];
+  const screen = new FakeScreen([
+    stuckViewport('Creative A'),
+    stuckViewport('Creative B'),
+    stuckViewport('Creative C'),
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('no-scroll-progress');
+  expect(result.sweepsPerformed).toBe(3);
+  expect(screen.swipes).toHaveLength(2);
+});
+
+test('sweepPage does not treat a repeated loading skeleton as a stable page end', async () => {
+  const loadingTree = [node({
+    identifier: 'single-action-full-width-skeleton',
+    bounds: { x: 0, y: 336, width: 720, height: 500 },
+  })];
+  const screen = new FakeScreen([
+    loadingTree,
+    loadingTree,
+    loadingTree,
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('footer-sentinel');
+  expect(result.sweepsPerformed).toBe(4);
+});
+
 test('sweepPage reports max-sweeps when no footer or stable tree appears', async () => {
   const screen = new FakeScreen([
     [node({ identifier: 'row-0', text: 'row 0', bounds: { x: 0, y: 100, width: 100, height: 50 } })],

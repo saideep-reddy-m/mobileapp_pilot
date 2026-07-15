@@ -21,7 +21,7 @@ Add a synthetic sequence where a stable content anchor stays at the same `y` pos
 
 **Step 2: Run test to verify it fails**
 
-Run: `npx playwright test --config=e2e/playwright.config.ts e2e/src/lib/page-sweep.test.ts -g "no scroll progress"`
+Run: `npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/page-sweep.test.ts -g "no scroll progress"`
 
 Expected: FAIL because `no-scroll-progress` is not a valid or produced end reason.
 
@@ -45,7 +45,7 @@ Reset the counter whenever shared content moves or no comparable anchor exists. 
 
 **Step 4: Run focused unit tests**
 
-Run: `npx playwright test --config=e2e/playwright.config.ts e2e/src/lib/page-sweep.test.ts`
+Run: `npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/page-sweep.test.ts`
 
 Expected: all page-sweep unit tests pass.
 

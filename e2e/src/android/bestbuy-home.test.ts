@@ -14,7 +14,7 @@ const HOME_CART_BUTTON = 'cartButton-UnifiedHeader-TestID';
 // First hydrated body block — the signal that home content (not just the
 // header chrome) has finished loading past the splash animation.
 const HOME_STORY_BLOCK = 'story-boundary';
-const HOME_SWEEP_CAP = 24;
+const HOME_SWEEP_CAP = 45;
 const HOME_MIN_FULL_PAGE_SWEEPS = 20;
 const TAB_BAR_ITEMS = [
   'bottomTabItem-Home',
@@ -32,9 +32,10 @@ test.use({ platform: 'android' });
 // been idle). Gate readiness on the search field with a generous timeout so
 // every test starts from a rendered home screen rather than racing cold start.
 const COLD_START_TIMEOUT_MS = 60_000;
+const FULL_PAGE_SWEEP_TIMEOUT_MS = 600_000;
 
 test.describe('Best Buy Android home', () => {
-  test.describe.configure({ timeout: 300_000 });
+  test.describe.configure({ timeout: FULL_PAGE_SWEEP_TIMEOUT_MS });
 
   test.beforeEach(async ({ device, screen }) => {
     await device.terminateApp(BESTBUY_BUNDLE_ID).catch(() => {});
