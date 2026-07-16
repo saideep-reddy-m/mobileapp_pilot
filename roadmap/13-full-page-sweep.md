@@ -1,12 +1,12 @@
 # 13 — Full-Page Sweep (scroll-to-end placement capture on every page)
 
-> **Build status (2026-07-16):** ✅ Built and live-verified for Home — sweepPage,
-> slot pipeline, evidence-gated canary (35 sweeps, stable-tree end, corpus
-> committed). ⚠️ Works but does not yet *measure correctly*: §13.9's
-> slot-identity redesign is spec-only (confirmed phantom slots + double-counting
-> until it lands — see ch. 14). Interim fixes landed 2026-07-16: observed-slot
-> and screenshot-failure gates in the home test, one-outage tree tolerance,
-> shared loading heuristic. Do not build PLP on this until §13.9 is done.
+> **Build status (2026-07-16):** ✅ Built and live-verified for Home — `sweepPage`,
+> slot pipeline, evidence-gated canary (35 sweeps, stable-tree end), and corpus.
+> ✅ §13.9's identity/geometry redesign is implemented and unit/corpus-green:
+> density-normalized classification, fragment handling, structural slot identity,
+> gap-tolerant one-to-one matching, shared geometry, and catalog-owned display
+> sizes. ⚠️ Counts are not decision-grade until ch. 14 step 2 calibrates replay
+> against a human-counted Home run. Do not build PLP before that acceptance.
 
 **Status: HOME PIPELINE VERIFIED AND SKILL PROMOTED — PLP next.** Everything
 here derives from live runs against `com.bestbuy.android` v26.6.11 on the
@@ -179,7 +179,7 @@ validation remains pending; PLP is still the next page-sweep consumer.
 - No stale `.js` siblings under `e2e/src` after the build (`find e2e/src -name '*.js'`
   → empty).
 
-## 13.9 Slot-identity redesign (BUILD SPEC — from the 2026-07-16 code review)
+## 13.9 Slot-identity redesign (IMPLEMENTED — live calibration pending)
 
 A 24-commit review (13 confirmed findings) showed the slot pipeline's remaining
 defects share one root cause: **slot identity is derived from per-sweep geometry,
@@ -229,3 +229,9 @@ objects lack a do-not-edit header. Interim fixes landed 2026-07-16: evidence-gat
 assertions (observed slots > 0, no silent screenshot failures), transient
 tree-outage tolerance (one skipped, two consecutive abort), shared loading
 heuristic between sweep and reports.
+
+Implementation completed 2026-07-16 on `fix/slot-identity-geometry`. The focused
+library suite has 75 passing tests, including a synthetic five-slot corpus replay;
+the full repository suite has 559 passing tests and one hardware integration skip.
+This closes the code redesign, not measurement acceptance: ch. 14 §14.2/§14.7 step
+2 must still compare a retained run against a human-authored placement inventory.

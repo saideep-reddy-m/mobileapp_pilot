@@ -1,10 +1,11 @@
 # 14 — Trustworthy Measurement
 
-> **Build status (2026-07-16):** ❌ Spec only — nothing implemented except the
-> interim fixes noted in ch. 13 §13.9 (evidence-gating assertions, tree-outage
-> tolerance, shared loading heuristic, all landed 2026-07-16). Next actionable
-> step: §14.7 step 1 (slot-identity redesign). This chapter IS the current
-> build queue.
+> **Build status (2026-07-16):** 🔶 In progress. ✅ §14.7 step 1 is implemented
+> and unit/corpus-green: structural slot identity, density normalization,
+> fragment semantics, gap-tolerant one-to-one matching, shared geometry, and
+> catalog-owned display sizes. ⚠️ The instrument is still not decision-grade:
+> no retained run has a human-authored golden count. Next actionable step:
+> §14.7 step 2 (calibration harness + first Home count).
 
 
 **Status: BUILD SPEC — sequenced and ready.** The 2026-07-16 review of the slot
@@ -124,14 +125,14 @@ Effort ~½ day; can trail the others.
 
 ## 14.7 Sequencing
 
-| Step | Work | Effort | Unblocks |
-|---|---|---|---|
-| 1 | Identity model + geometry consolidation (13.9) | ~2 days | everything below |
-| 2 | Calibration harness + first human count (home corpus) | ~½ day | CI coverage of measurement logic |
-| 3 | Uncertainty semantics + invariants (report v2) | ~1 day | defensible reports |
-| 4 | Skills runtime trio | ~1 day | milestone 5 recording |
-| 5 | Reproducibility gate | ~½ day | degradation detection |
-| 6 | PLP — on a calibrated foundation | per ch. 13 | milestone 1 completion |
+| Step | Status | Work | Effort | Unblocks |
+|---|---|---|---|---|
+| 1 | ✅ Complete | Identity model + geometry consolidation (13.9) | ~2 days | everything below |
+| 2 | 🔶 Next | Calibration harness + first human count (home corpus) | ~½ day | CI coverage of measurement logic |
+| 3 | ⬜ Not started | Uncertainty semantics + invariants (report v2) | ~1 day | defensible reports |
+| 4 | ⬜ Not started | Skills runtime trio | ~1 day | milestone 5 recording |
+| 5 | ⬜ Not started | Reproducibility gate | ~½ day | degradation detection |
+| 6 | ⬜ Not started | PLP — on a calibrated foundation | per ch. 13 | milestone 1 completion |
 
 Acceptance for the chapter as a whole: the home corpus replay reproduces the
 human-counted baseline in CI; a deliberately-injected double-count fails CI; every
