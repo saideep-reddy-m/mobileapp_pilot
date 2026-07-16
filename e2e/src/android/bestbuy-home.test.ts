@@ -18,9 +18,12 @@ const HOME_CART_BUTTON = 'cartButton-UnifiedHeader-TestID';
 const HOME_STORY_BLOCK = 'story-boundary';
 const HOME_SWEEP_CAP = 45;
 const HOME_MIN_FULL_PAGE_SWEEPS = 20;
-const HOME_LOADING_ATTEMPTS = 5;
+// Lazy Home sections have remained skeletonized for longer than four seconds
+// on the Android emulator, then hydrated without intervention. Give this live
+// canary a page-specific budget without weakening the shared sweep defaults.
+const HOME_LOADING_ATTEMPTS = 30;
 const HOME_TREE_READ_ATTEMPTS = 3;
-const HOME_TREE_RETRY_DELAY_MS = 800;
+const HOME_TREE_RETRY_DELAY_MS = 1_000;
 const TAB_BAR_ITEMS = [
   'bottomTabItem-Home',
   'bottomTabItem-Products',

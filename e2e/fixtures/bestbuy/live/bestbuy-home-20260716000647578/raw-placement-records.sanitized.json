@@ -1,0 +1,1162 @@
+[
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_0",
+    "label": "Generic-Custom-AdBanner-Component-TestID",
+    "bounds": {
+      "x": 80,
+      "y": 336,
+      "width": 560,
+      "height": 88
+    },
+    "placement_type": "display_ad",
+    "ad_format": "unknown",
+    "sponsored_disclosure_present": false,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier"
+    ],
+    "sweepIndex": 0
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_6",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 372,
+      "width": 560,
+      "height": 491
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 6
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_6",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 539,
+      "y": 839,
+      "width": 101,
+      "height": 24
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-label-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID",
+        "Generic-Custom-AdBanner-Component-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 6
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_6",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 975,
+      "width": 560,
+      "height": 159
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 6
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_7",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 336,
+      "width": 560,
+      "height": 52
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 7
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_7",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 539,
+      "y": 365,
+      "width": 101,
+      "height": 23
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-label-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID",
+        "Generic-Custom-AdBanner-Component-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 7
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 503,
+      "width": 560,
+      "height": 199
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 539,
+      "y": 678,
+      "width": 101,
+      "height": 24
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-label-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID",
+        "Generic-Custom-AdBanner-Component-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Sponsored-Layout-Container-TestID",
+    "bounds": {
+      "x": 0,
+      "y": 734,
+      "width": 720,
+      "height": 400
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Sponsored-Layout-Container-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Sponsored-Header-TestID",
+    "bounds": {
+      "x": 32,
+      "y": 798,
+      "width": 656,
+      "height": 48
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Sponsored-Header-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Featured products",
+    "bounds": {
+      "x": 32,
+      "y": 798,
+      "width": 353,
+      "height": 48
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Sponsored-Header-Large-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID",
+        "Sponsored-Header-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 587,
+      "y": 810,
+      "width": 101,
+      "height": 24
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-label-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID",
+        "Sponsored-Header-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Sponsored-Carousel-Item-TestID-0",
+    "bounds": {
+      "x": 320,
+      "y": 878,
+      "width": 308,
+      "height": 256
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "panel_300x250",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Sponsored-Carousel-Item-TestID-0",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Dyson - V15 Detect + Dok Cordless Vacuum - Yellow/Nickel",
+    "bounds": {
+      "x": 322,
+      "y": 880,
+      "width": 304,
+      "height": 254
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "panel_300x250",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Sponsored-Carousel-Item-Touchable-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID",
+        "Sponsored-Carousel-Item-TestID-0"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "sponsored-carousel-item-image-overlay-TestID",
+    "bounds": {
+      "x": 322,
+      "y": 880,
+      "width": 304,
+      "height": 254
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "panel_300x250",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-carousel-item-image-overlay-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID",
+        "Sponsored-Carousel-Item-TestID-0",
+        "Sponsored-Carousel-Item-Touchable-TestID",
+        "product-image-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Sponsored-Carousel-Item-TestID-1",
+    "bounds": {
+      "x": 644,
+      "y": 878,
+      "width": 76,
+      "height": 256
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Sponsored-Carousel-Item-TestID-1",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "Dyson - V8 Cyclone Cordless Vacuum - Black/Khaki",
+    "bounds": {
+      "x": 646,
+      "y": 880,
+      "width": 74,
+      "height": 254
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Sponsored-Carousel-Item-Touchable-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID",
+        "Sponsored-Carousel-Item-TestID-1"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_8",
+    "label": "sponsored-carousel-item-image-overlay-TestID",
+    "bounds": {
+      "x": 646,
+      "y": 880,
+      "width": 74,
+      "height": 254
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-carousel-item-image-overlay-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "Sponsored-Layout-Container-TestID",
+        "Sponsored-Carousel-Item-TestID-1",
+        "Sponsored-Carousel-Item-Touchable-TestID",
+        "product-image-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 8
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_28",
+    "label": "sponsored-grid-header-container",
+    "bounds": {
+      "x": 0,
+      "y": 686,
+      "width": 720,
+      "height": 152
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-grid-header-container",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 28
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_28",
+    "label": "Featured products",
+    "bounds": {
+      "x": 32,
+      "y": 718,
+      "width": 353,
+      "height": 48
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-grid-header",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "sponsored-grid-header-container"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier"
+    ],
+    "sweepIndex": 28
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_28",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 32,
+      "y": 770,
+      "width": 353,
+      "height": 36
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-grid-sub-header",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "sponsored-grid-header-container"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 28
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_29",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 1048,
+      "width": 560,
+      "height": 86
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 29
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_30",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 336,
+      "width": 560,
+      "height": 108
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 30
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_30",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 539,
+      "y": 420,
+      "width": 101,
+      "height": 24
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-label-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID",
+        "Generic-Custom-AdBanner-Component-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 30
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_31",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 903,
+      "width": 560,
+      "height": 199
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 31
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_31",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 539,
+      "y": 1078,
+      "width": 101,
+      "height": 24
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-label-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID",
+        "Generic-Custom-AdBanner-Component-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 31
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_32",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 903,
+      "width": 560,
+      "height": 199
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 32
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_32",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 539,
+      "y": 1078,
+      "width": 101,
+      "height": 24
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-label-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID",
+        "Generic-Custom-AdBanner-Component-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 32
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_33",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 80,
+      "y": 903,
+      "width": 560,
+      "height": 199
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "Generic-Custom-AdBanner-Component-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID"
+      ]
+    },
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 33
+  },
+  {
+    "screen": "Home",
+    "query": "",
+    "placement_name": "home_sweep_33",
+    "label": "Sponsored",
+    "bounds": {
+      "x": 539,
+      "y": 1078,
+      "width": 101,
+      "height": 24
+    },
+    "placement_type": "sponsored_recommendation",
+    "ad_format": "sponsored_product_module",
+    "sponsored_disclosure_present": true,
+    "clickable": true,
+    "analytics_expected": [
+      "ad_impression",
+      "ad_click"
+    ],
+    "source": {
+      "identifier": "sponsored-label-TestID",
+      "resourceId": null,
+      "ancestry": [
+        "com.bestbuy.android:id/action_bar_root",
+        "android:id/content",
+        "com.bestbuy.android:id/rootContainer",
+        "story-boundary",
+        "story-wrapper-view",
+        "story-wrapper-background-view",
+        "AdActionWrapper-None-TestID",
+        "InteractionStream_ViewPortWatcher_TestID",
+        "Generic-Custom-AdBanner-Component-TestID"
+      ]
+    },
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "sweepIndex": 33
+  }
+]

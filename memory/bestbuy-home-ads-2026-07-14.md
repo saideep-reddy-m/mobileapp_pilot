@@ -75,3 +75,29 @@ An earlier attempt used the ADB serial `emulator-5554` as `MOBILEWRIGHT_DEVICE_I
 ## Current promotion status
 
 The synthetic five-placement topology corpus passes, and the live run proves that raw-record retention and grouped reporting work on the app. The Home page skill remains blocked because the latest canonical report has `completion.complete: false`. The canary now asserts that field is true so an incomplete loading-timeout run cannot be reported as green again.
+
+## Completed canary - 2026-07-15
+
+- Run ID: `bestbuy-home-20260716000647578`
+- App: `com.bestbuy.android` version `26.6.11`
+- Emulator: `Small_Phone`, Android 17, `sdk_gphone16k_arm64`
+- Configured cap: 45 viewports
+- Captured viewports: 34 (sweep indexes 0 through 33)
+- Duration: 2.2 minutes
+- End reason: `stable-tree`
+- Completion gate: **passed** (`completion.complete: true`)
+- Raw placement records: 30
+- Grouped runtime modules: 9
+- Distinct creatives: 13
+- Ad-bearing viewports: 10
+- Loading retries: 9
+- Tree-read retries: 0
+- Infrastructure errors: none
+
+The longer Home-specific loading allowance recovered the transient lazy-feed skeleton and allowed the sweep to continue. The run discovered additional sponsored structures at sweeps 28 through 33, confirming that the prior 22-viewport result had stopped too early. The completed live corpus is retained at `e2e/fixtures/bestbuy/live/bestbuy-home-20260716000647578/` with rotating creative text removed.
+
+The nine runtime groups are observations, not nine guaranteed business placements. Clipped modules and repeated structural identifiers can still produce separate groups at different vertical positions. The reliable promotion inputs are the page anchors and structural ad selectors; advertiser names and exact live module counts remain unsuitable for a page skill.
+
+## Promotion gate result
+
+Task 7 is unblocked by the completed canary and green synthetic corpus. The Home skill may include `UnifiedHeader-SearchField-TestID`, `story-boundary`, `Generic-Custom-AdBanner-Component-TestID`, and `Sponsored-Layout-Container-TestID`. It must not include rotating advertiser or campaign copy.
