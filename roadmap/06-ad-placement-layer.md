@@ -1,5 +1,16 @@
 # 06 — Ad-Placement Layer (on top of skills)
 
+> **Build status (2026-07-16):** ✅ Built well beyond this spec — capture,
+> module grouping, slot catalog/tracker/health, and versioned reports
+> (`e2e/src/lib/ad-*.ts`, `page-sweep.ts`). Live-verified green on the home
+> canary. ⚠️ BUT the emitted numbers are NOT yet trustworthy: a 24-commit
+> review confirmed double-counting (gap reappearance + text-less banner
+> identity), phantom template slots from an aspect-ratio fallback over clipped
+> device-pixel bounds, and wrong conclusions marked certified. Root cause and
+> fix spec: ch. 13 §13.9; trust program: ch. 14. Do not use placement counts
+> for decisions until ch. 14's acceptance passes.
+
+
 A shared helper consumes skill collections and emits the capture record from the test plan:
 
 ```ts

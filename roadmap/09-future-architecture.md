@@ -1,5 +1,12 @@
 # 09 — Future Architecture (what gets built on top)
 
+> **Build status (2026-07-16):** ❌ Not started — by design; everything here
+> consumes skills + telemetry. Prerequisite reality check: skill files exist
+> (ch. 02, with caveats) but the telemetry these features feed on is not usable
+> yet — drift events are undeduped and polluted by timing flakes until the
+> ch. 02 runtime fixes land.
+
+
 The skills layer is deliberately a platform, not a feature. Everything below consumes the
 same three artifacts: **skill files**, the **navigation graph**, and **run telemetry**
 (drift events, stability scores, placement captures).

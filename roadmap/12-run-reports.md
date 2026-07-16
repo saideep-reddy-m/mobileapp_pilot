@@ -1,5 +1,13 @@
 # 12 — Run Reports with Evidence (Playwright-style)
 
+> **Build status (2026-07-16):** Phase 1 ✅ built and verified — `defineConfig`
+> defaults list+html into `mywright-report/`, branding fixed, evidence
+> attachments confirmed in live runs. Phase 2 partially superseded: instead of
+> the `attachPlacements` convention, the slot/sweep pipeline (ch. 06) attaches
+> its own versioned report JSONs — richer than this spec, but see ch. 06's
+> trust caveat. Phases 3–4 ❌ (placements dashboard, trend JSONL, drift panel).
+
+
 Goal: after every run, a browsable report with the evidence attached — screenshots, view
 trees, placement records, per-placement crops, video, drift events — like Playwright's
 HTML report, because it **is** Playwright's HTML report underneath.

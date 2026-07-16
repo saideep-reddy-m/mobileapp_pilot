@@ -1,5 +1,13 @@
 # 05 — Best Buy Skill Catalog
 
+> **Build status (2026-07-16):** `home` ✅ only — skill JSON + generated page
+> object, promoted from the live corpus. ⚠️ Caveat: no test consumes `HomePage`
+> yet (`bestbuy-home.test.ts` drives raw testIds directly), so the skill is
+> validated but functionally dead until the milestone-5 rewrite. The other five
+> page skills and all three setup skills are ❌ not started — blocked
+> deliberately on the ch. 02 runtime fixes.
+
+
 One recording session per flow; the learner splits them into page skills.
 
 **Status (2026-07-15): Home promoted; remaining page skills and analytics validation pending.**

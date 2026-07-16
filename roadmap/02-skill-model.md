@@ -1,5 +1,18 @@
 # 02 — The Skill Model
 
+> **Build status (2026-07-16):** ✅ Built (`packages/skills`: schema, SkillPage
+> runtime, generator) and covered by the unit suite; the home skill validates and
+> generates a byte-identical page object. ⚠️ NOT working as designed — three
+> confirmed runtime bugs, unfixed because the ads pipeline took priority
+> (scheduled: ch. 14 §14.7 step 4): (1) `assertOnPage()` ignores
+> `signature.structureHash`, and the learner emits hash-only signatures, so page
+> identity is vacuous for every learned skill; (2) `SkillLocator.count()` throws
+> when nothing matches — absence assertions (`count() === 0`) are impossible;
+> (3) chain resolution has no auto-wait, so still-rendering pages log false
+> drift. Also: `validateSkill` never validates the `actions` block. Do not record
+> milestone-5 skills until these land.
+
+
 A **skill** is a learned, versioned description of one app page. Skills are the unit of
 reuse: tests compose skills; skills own selectors; recordings update skills.
 

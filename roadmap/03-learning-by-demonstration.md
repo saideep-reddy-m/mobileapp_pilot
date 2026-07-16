@@ -1,5 +1,20 @@
 # 03 — Learning by Demonstration (the recorder)
 
+> **Build status (2026-07-16):** ✅ Built — inspector record API + UI
+> (start/stop/event, tap-through, JSONL export); snapshot retry + degraded-step
+> preservation fixed 2026-07-16. Verified by unit tests and a mocked-device UI
+> test. ⚠️ Never yet exercised against the real Best Buy app (no recorded
+> session exists; milestone 5 pending). Known unfixed defects from the
+> 2026-07-12 review — deprioritized, revisit before recording sessions: device
+> lock held without timeout (a hung driver call bricks the inspector until
+> restart); recording sessions aren't bound to a device (mid-recording device
+> switch pollutes the JSONL); stop/tap race returns a bare 500; screenshot-pane
+> clicks tap the LIVE device even outside record mode; `/record/stop` returns
+> its payload twice. Learner: `computeStructureHash` truncates at depth 1
+> (real iOS/Android pages can collide into one skill) and `skills learn`
+> silently overwrites same-named skill files.
+
+
 The user drives the app **through the Inspector's mirrored screen**. Every interaction
 goes through the driver, so we see it perfectly — no OS-level touch sniffing needed. This
 is the decisive simplification.

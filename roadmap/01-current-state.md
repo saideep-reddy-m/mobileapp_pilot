@@ -1,5 +1,12 @@
 # 01 — Current State
 
+> **Build status (2026-07-16):** Reference chapter — no build items. Facts were
+> verified by the 2026-07-12 full-framework audit and remain accurate, except:
+> the inspector has since gained input/record routes (ch. 03), and the reporter
+> now defaults on (ch. 12). Trust the table's file pointers; for anything
+> pipeline-related, ch. 13/14 status blocks are newer.
+
+
 What already exists and is reused by this plan.
 
 | Capability | Where | Status |

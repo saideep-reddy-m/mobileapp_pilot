@@ -1,5 +1,16 @@
 # 10 — Keeping It Reliable (maintenance architecture)
 
+> **Build status (2026-07-16):** Mostly not yet enforced. True today: mobilecli
+> binary pinned ✅; commit/branch conventions hold ✅; a golden corpus has
+> started accumulating under `e2e/fixtures/bestbuy/` ✅. Gaps: the conformance
+> suite still covers webview parity only (native driver methods uncovered); CI
+> still runs mocked unit tests only — no device job, and the corpus is not yet
+> replayed in CI (planned via ch. 14 §14.2/§14.4); the flake policy is written
+> but unenforced. The 2026-07-16 review added a process rule: merge slices of
+> ≤~1,500 lines, reviewed per slice — the 7,000-line post-hoc review found 13
+> confirmed bugs that per-slice review would mostly have caught earlier.
+
+
 Two failure surfaces, two strategies. **The framework** must not break its users; **the
 skills** must not silently rot as target apps churn.
 

@@ -1,5 +1,11 @@
 # 07 — Milestones
 
+> **Build status (2026-07-16):** The table below is the milestone-level truth;
+> every chapter now carries its own detailed "Build status" block (built / not
+> built / works-as-expected / known defects + why) — consult the chapter before
+> picking up work in its area. Current build queue: ch. 14 §14.7 (identity fix →
+> calibration → uncertainty → runtime trio → PLP).
+
 Status legend: ⬜ not started · 🔶 in progress · ✅ done. Closing a milestone requires
 folding what was *learned* back into the affected chapters (see [README](README.md)).
 

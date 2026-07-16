@@ -1,5 +1,13 @@
 # 13 — Full-Page Sweep (scroll-to-end placement capture on every page)
 
+> **Build status (2026-07-16):** ✅ Built and live-verified for Home — sweepPage,
+> slot pipeline, evidence-gated canary (35 sweeps, stable-tree end, corpus
+> committed). ⚠️ Works but does not yet *measure correctly*: §13.9's
+> slot-identity redesign is spec-only (confirmed phantom slots + double-counting
+> until it lands — see ch. 14). Interim fixes landed 2026-07-16: observed-slot
+> and screenshot-failure gates in the home test, one-outage tree tolerance,
+> shared loading heuristic. Do not build PLP on this until §13.9 is done.
+
 **Status: HOME PIPELINE VERIFIED AND SKILL PROMOTED — PLP next.** Everything
 here derives from live runs against `com.bestbuy.android` v26.6.11 on the
 `Small_Phone` emulator (2026-07-14). The original home test swept a fixed 8

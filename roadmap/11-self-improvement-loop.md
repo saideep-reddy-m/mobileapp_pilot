@@ -1,5 +1,13 @@
 # 11 — The Self-Improvement Loop
 
+> **Build status (2026-07-16):** ❌ Not built. Foundations that exist: the step
+> seam ✅ and a drift callback ✅ — but drift data is currently unusable as
+> telemetry (undeduped; no-wait chain resolution records timing flakes as
+> drift — fix scheduled with the ch. 02 runtime trio). None of the flywheel
+> mechanisms (corpus auto-growth, re-record queue, scheduled canary, doctor)
+> exist yet. Milestone 9.
+
+
 The goal: the system **learns from every run and every recording, and gets stronger
 automatically** — human effort is spent only on approval, never on rediscovery. This
 chapter wires the pieces from chapters 02–10 into one closed flywheel.

@@ -24,6 +24,15 @@ and an autonomous loop that strengthens skills with every run.
 | 13 | [Full-page sweep](13-full-page-sweep.md) | **Build spec:** scroll every page to its true end (footer ads included) and capture placements per viewport |
 | 14 | [Trustworthy measurement](14-trustworthy-measurement.md) | **Build spec:** calibration against human-counted truth, honest uncertainty, self-checking invariants — what makes the ad reports defensible |
 
+## Build status blocks
+
+Every chapter opens with a `> **Build status (date)**` blockquote stating what is
+built, what isn't, whether the built parts work as designed, and — when they
+don't — *why* and where the fix is scheduled. **Any session picking up work must
+read the target chapter's block first, and must update it in the same PR when
+its facts change.** A chapter whose block contradicts the code is a bug; fix the
+block or the code, never leave them disagreeing.
+
 ## How this roadmap stays alive
 
 This folder is governed like the skills it describes — it must improve with experience,

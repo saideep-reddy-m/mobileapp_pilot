@@ -1,5 +1,14 @@
 # 08 — Risks
 
+> **Build status (2026-07-16):** Living document — rows below carry their own
+> state. Two risks added since the table was written: (a) **dump-ui latency
+> (2–22s per call)** is the binding performance constraint — a full home sweep
+> costs ~2.6 minutes; scale plans (PLP/PDP/matrix/nightly) hit a wall without a
+> mobilecli-server investigation or parallel devices (see ch. 13 §13.1); (b)
+> **measurement trust** — the slot pipeline's numbers are not decision-grade
+> until ch. 14's acceptance passes (confirmed double-counting + phantom slots,
+> fix spec'd in 13 §13.9).
+
 A risk is closed only by linking evidence (spike result, shipped mitigation) — never
 silently deleted.
 

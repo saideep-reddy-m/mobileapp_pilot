@@ -1,5 +1,12 @@
 # 14 — Trustworthy Measurement
 
+> **Build status (2026-07-16):** ❌ Spec only — nothing implemented except the
+> interim fixes noted in ch. 13 §13.9 (evidence-gating assertions, tree-outage
+> tolerance, shared loading heuristic, all landed 2026-07-16). Next actionable
+> step: §14.7 step 1 (slot-identity redesign). This chapter IS the current
+> build queue.
+
+
 **Status: BUILD SPEC — sequenced and ready.** The 2026-07-16 review of the slot
 pipeline (24 commits, 13 confirmed findings — see [13 §13.9](13-full-page-sweep.md))
 showed the instrument *works* but its numbers are not yet *trustworthy*: phantom

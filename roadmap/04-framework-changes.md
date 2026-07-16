@@ -1,5 +1,15 @@
 # 04 — Framework Changes, by Package
 
+> **Build status (2026-07-16):** Built: `@mywright/skills` ✅, inspector
+> input/record routes ✅, CLI `skills build/learn/review` ✅ (record mode lives
+> in the inspector UI; there is no standalone `mywright record` command),
+> reporter defaulting ✅ (ch. 12). NOT built: §4.6 analytics fixture — zero
+> analytics code exists, every report honestly says `not-observable`; §4.7
+> sign-in / reset-state / set-zip setup skills; `screen.matches(signature)`;
+> drift-on-step-seam (a bespoke `onDrift` callback is used instead, undeduped —
+> one drifted element emits one annotation per interaction).
+
+
 ## 4.1 `@mywright/protocol` — none required for v1
 
 Recording rides on existing `getViewHierarchy`/`tap`/`typeText`. (Later: `har` capture and
