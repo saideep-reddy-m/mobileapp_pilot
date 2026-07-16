@@ -1,6 +1,6 @@
 # 13 — Full-Page Sweep (scroll-to-end placement capture on every page)
 
-**Status: SLICE 1 IMPLEMENTED — Home consumes `sweepPage()`, PLP next.** Everything
+**Status: HOME PIPELINE VERIFIED AND SKILL PROMOTED — PLP next.** Everything
 here derives from live runs against `com.bestbuy.android` v26.6.11 on the
 `Small_Phone` emulator (2026-07-14). The original home test swept a fixed 8
 viewports; real pages need more coverage and ads exist below the fold, so "sweep
@@ -148,6 +148,17 @@ produce distinct `creative_text` → correctly counted as separate placements.
 4. Later (skills milestone 5+): `sweepPage` moves into the page-skill runtime as the
    standard `capturePlacements()` action so every recorded page gets sweeping for free
    (ties into ch. 06 helper and ch. 12 placement dashboard).
+
+Home promotion completed on 2026-07-15. Run
+`bestbuy-home-20260716000647578` captured 34 viewports and ended with
+`stable-tree`, `completion.complete: true`, no loading node, and no infrastructure
+errors. It retained 30 raw placement records, 9 grouped runtime modules, and 13
+creatives. Nine loading retries were required, so Home now uses a page-specific
+30-second loading budget while shared sweep defaults remain unchanged. The sanitized
+live corpus is stored under
+`e2e/fixtures/bestbuy/live/bestbuy-home-20260716000647578/`, and the structural
+selectors were promoted to `skills/bestbuy/pages/home.skill.json`. Analytics
+validation remains pending; PLP is still the next page-sweep consumer.
 
 ## 13.8 Acceptance criteria
 

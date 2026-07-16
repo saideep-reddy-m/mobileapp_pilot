@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { SkillValidationError, validateSkill, type Skill } from './index.js';
 
@@ -51,4 +52,27 @@ test('validateSkill rejects unknown selector kinds', () => {
 
   expect(() => validateSkill(invalid)).toThrow(SkillValidationError);
   expect(() => validateSkill(invalid)).toThrow('signature.anyOf[0].kind must be one of');
+});
+
+test('Best Buy Home skill contains only verified structural selectors', async () => {
+  const skillUrl = new URL('../../../skills/bestbuy/pages/home.skill.json', import.meta.url);
+  const skill = validateSkill(JSON.parse(await readFile(skillUrl, 'utf8')) as unknown);
+
+  expect(skill.signature.anyOf).toContainEqual({
+    kind: 'testId',
+    value: 'UnifiedHeader-SearchField-TestID',
+  });
+  expect(skill.signature.anyOf).toContainEqual({
+    kind: 'testId',
+    value: 'story-boundary',
+  });
+  expect(skill.elements.heroBanner.chain).toContainEqual({
+    kind: 'testId',
+    value: 'Generic-Custom-AdBanner-Component-TestID',
+  });
+  expect(skill.elements.sponsoredCarousel.chain).toContainEqual({
+    kind: 'testId',
+    value: 'Sponsored-Layout-Container-TestID',
+  });
+  expect(JSON.stringify(skill)).not.toMatch(/Klarna|Instacart|Meta Glasses|Appreciation Event/);
 });
