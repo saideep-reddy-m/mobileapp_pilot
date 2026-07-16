@@ -7,4 +7,9 @@ export { MobileWebViewLocator, MobileWebViewLocator as WebLocator } from './web-
 export { expect, ExpectError, type ExpectOptions } from './expect.js';
 export { queryAll, type LocatorStrategy } from './query-engine.js';
 export { sleep } from './sleep.js';
+export {
+  analyzeImageHealth,
+  IMAGE_HEALTH_THRESHOLDS,
+  type ImageHealth,
+} from './image-health.js';
 export type { HardwareButton } from '@mywright/protocol';
