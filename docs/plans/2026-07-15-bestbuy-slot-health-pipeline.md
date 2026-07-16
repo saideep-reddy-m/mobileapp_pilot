@@ -37,7 +37,7 @@ expect(buildSlotIdentity(HOME_SLOT_CATALOG[0], 1)).toBe('home:marquee:1');
 Run:
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts e2e/src/lib/ad-slot.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/ad-slot.test.ts
 ```
 
 Expected: FAIL because the slot modules do not exist.
@@ -49,7 +49,7 @@ Define `AdSlotTemplate`, `AdSlotObservation`, `TrackedAdSlot`, `SlotHealthStatus
 **Step 4: Verify green and commit**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts e2e/src/lib/ad-slot.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/ad-slot.test.ts
 npm run lint
 git add e2e/src/lib/ad-slot.ts e2e/src/lib/bestbuy-home-slot-catalog.ts e2e/src/lib/ad-slot.test.ts
 git commit -m "feat: define Best Buy ad slot catalog"
@@ -75,7 +75,7 @@ Cover these cases independently:
 **Step 2: Verify red**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts e2e/src/lib/ad-slot-tracker.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/ad-slot-tracker.test.ts
 ```
 
 **Step 3: Implement sequential association**
@@ -85,7 +85,7 @@ Associate only when selector/template match, sweeps are adjacent, horizontal ove
 **Step 4: Verify corpus invariants and commit**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts e2e/src/lib/ad-slot-tracker.test.ts e2e/src/lib/bestbuy-home-corpus.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/ad-slot-tracker.test.ts e2e/src/lib/bestbuy-home-corpus.test.ts
 npm run lint
 git add e2e/src/lib/ad-slot-tracker.ts e2e/src/lib/ad-slot-tracker.test.ts
 git commit -m "feat: track ad slots across page sweeps"
@@ -105,7 +105,7 @@ Require `SweepResult.slotObservations` and `SweepResult.slots`. Preserve `rawPla
 **Step 2: Verify red**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts e2e/src/lib/page-sweep.test.ts e2e/src/lib/bestbuy-home-corpus.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/page-sweep.test.ts e2e/src/lib/bestbuy-home-corpus.test.ts
 ```
 
 **Step 3: Implement observation conversion and tracking**
@@ -115,7 +115,7 @@ Convert each viewport's raw records without creative identity, append sweep inde
 **Step 4: Verify and commit**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts e2e/src/lib/page-sweep.test.ts e2e/src/lib/bestbuy-home-corpus.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/page-sweep.test.ts e2e/src/lib/bestbuy-home-corpus.test.ts
 npm run lint
 git add e2e/src/lib/page-sweep.ts e2e/src/lib/page-sweep.test.ts e2e/src/lib/bestbuy-home-corpus.test.ts
 git commit -m "feat: capture slot observations during sweeps"
@@ -137,7 +137,8 @@ Generate small solid and varied PNG buffers with `sharp`. Require solid/near-sol
 **Step 2: Verify red**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts packages/mywright-core/src/image-health.test.ts e2e/src/lib/ad-slot-health.test.ts
+npx playwright test --config=tests/mobilewright.config.ts packages/mywright-core/src/image-health.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/ad-slot-health.test.ts
 ```
 
 **Step 3: Implement minimal health checks**
@@ -147,7 +148,8 @@ Use pixel channel standard deviation and alpha coverage for blank detection. Kee
 **Step 4: Verify and commit**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts packages/mywright-core/src/image-health.test.ts e2e/src/lib/ad-slot-health.test.ts
+npx playwright test --config=tests/mobilewright.config.ts packages/mywright-core/src/image-health.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/ad-slot-health.test.ts
 npm run lint
 git add packages/mywright-core/src/image-health.ts packages/mywright-core/src/image-health.test.ts packages/mywright-core/src/index.ts e2e/src/lib/ad-slot-health.ts e2e/src/lib/ad-slot-health.test.ts
 git commit -m "feat: evaluate ad slot rendering health"
@@ -171,7 +173,7 @@ Attach `bestbuy-home-slot-health-v1.json`. Keep the previous placement report te
 **Step 3: Verify and commit**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts e2e/src/lib/ad-slot-report.test.ts e2e/src/android/bestbuy-home.test.ts --list
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/ad-slot-report.test.ts e2e/src/android/bestbuy-home.test.ts --list
 npm run lint
 git add e2e/src/lib/ad-slot-report.ts e2e/src/lib/ad-slot-report.test.ts e2e/src/android/bestbuy-home.test.ts
 git commit -m "feat: report Best Buy ad slot health"
@@ -199,7 +201,7 @@ If matching events are visible, implement the log observer. Otherwise retain `no
 **Step 4: Verify and commit**
 
 ```bash
-npx playwright test --config=tests/mobilewright.config.ts e2e/src/lib/ad-analytics.test.ts
+npx playwright test --config=e2e/mobilewright.config.ts --project=android e2e/src/lib/ad-analytics.test.ts
 npm run lint
 git add e2e/src/lib/ad-analytics.ts e2e/src/lib/ad-analytics.test.ts memory/bestbuy-ad-analytics-observability.md
 git commit -m "feat: add ad analytics observation contract"
