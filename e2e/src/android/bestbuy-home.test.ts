@@ -2,6 +2,8 @@ import { test, expect } from '@mywright/test';
 import type { ViewNode } from '@mywright/protocol';
 import { accessibleText, flattenTree } from '../lib/ad-placement.js';
 import { buildAdSweepReport } from '../lib/ad-sweep-report.js';
+import { buildAdSlotReport } from '../lib/ad-slot-report.js';
+import { HOME_SLOT_CATALOG } from '../lib/bestbuy-home-slot-catalog.js';
 import { sweepPage } from '../lib/page-sweep.js';
 
 const BESTBUY_BUNDLE_ID = 'com.bestbuy.android';
@@ -81,10 +83,11 @@ test.describe('Best Buy Android home', () => {
       loadingRetries: HOME_LOADING_ATTEMPTS,
       treeReadRetries: HOME_TREE_READ_ATTEMPTS,
       treeRetryDelayMs: HOME_TREE_RETRY_DELAY_MS,
+      slotCatalog: HOME_SLOT_CATALOG,
     }, testInfo);
 
     const timestamp = new Date().toISOString();
-    const report = buildAdSweepReport(result, {
+    const reportMetadata = {
       runId: `bestbuy-home-${timestamp.replace(/[^0-9]/g, '')}`,
       timestamp,
       appBundleId: BESTBUY_BUNDLE_ID,
@@ -92,9 +95,15 @@ test.describe('Best Buy Android home', () => {
       page: 'Home',
       query: '',
       configuredMaxSweeps: HOME_SWEEP_CAP,
-    });
+    };
+    const placementReport = buildAdSweepReport(result, reportMetadata);
+    const slotReport = buildAdSlotReport(result, HOME_SLOT_CATALOG, reportMetadata);
     await testInfo.attach('bestbuy-home-ad-report-v1.json', {
-      body: JSON.stringify(report, null, 2),
+      body: JSON.stringify(placementReport, null, 2),
+      contentType: 'application/json',
+    });
+    await testInfo.attach('bestbuy-home-slot-health-v1.json', {
+      body: JSON.stringify(slotReport, null, 2),
       contentType: 'application/json',
     });
 
@@ -107,8 +116,11 @@ test.describe('Best Buy Android home', () => {
     expect(result.rawPlacementRecordCount).toBeGreaterThan(0);
     expect(result.placements.length).toBeGreaterThan(0);
     expect(result.creativeCount).toBeGreaterThanOrEqual(result.placements.length);
-    expect(report.completion.reason).toBe(result.endReason);
-    expect(report.completion.complete).toBe(true);
+    expect(placementReport.completion.reason).toBe(result.endReason);
+    expect(slotReport.completion.reason).toBe(result.endReason);
+    expect(slotReport.completion.complete).toBe(true);
+    expect(slotReport.counts.expectedSlots).toBe(HOME_SLOT_CATALOG.length);
+    expect(slotReport.slots.filter((slot) => slot.expected)).toHaveLength(HOME_SLOT_CATALOG.length);
   });
 });
 
