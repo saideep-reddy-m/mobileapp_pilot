@@ -74,7 +74,13 @@ function matchingSlot(
       displacement >= -DOWNWARD_TOLERANCE_PX &&
       displacement <= MAX_VERTICAL_DISPLACEMENT_PX &&
       horizontalOverlap(lastBounds(slot), observation.bounds) >= MIN_HORIZONTAL_OVERLAP)
-    .sort((left, right) => Math.abs(left.displacement) - Math.abs(right.displacement))[0]?.slot;
+    .sort((left, right) =>
+      continuityRank(left.displacement) - continuityRank(right.displacement) ||
+      Math.abs(left.displacement) - Math.abs(right.displacement))[0]?.slot;
+}
+
+function continuityRank(displacement: number): number {
+  return displacement > DOWNWARD_TOLERANCE_PX ? 0 : 1;
 }
 
 function displacementFromLast(slot: TrackedAdSlot, observation: AdSlotObservation): number {

@@ -26,6 +26,7 @@ export interface AdSlotTemplate {
   template: AdFormat
   expectedSize: { width: number; height: number } | null
   structuralSelectors: string[]
+  disclosureSelectors: string[]
   disclosureRequired: boolean
   expectedAnalytics: {
     impression: string

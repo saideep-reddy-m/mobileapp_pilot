@@ -11,6 +11,8 @@ import {
   type AdCreative,
   type AdPlacementModule,
 } from './ad-placement-group.js';
+import type { AdSlotObservation, AdSlotTemplate, TrackedAdSlot } from './ad-slot.js';
+import { trackAdSlots } from './ad-slot-tracker.js';
 
 export interface SweepScreen {
   viewTree(): Promise<ViewNode[]>
@@ -31,6 +33,7 @@ export interface SweepOptions {
   treeReadRetries?: number
   treeRetryDelayMs?: number
   loadingRetries?: number
+  slotCatalog?: readonly AdSlotTemplate[]
 }
 
 export type SweepEndReason =
@@ -59,6 +62,8 @@ export type SweptRawPlacementRecord = AdPlacementRecord & {
 
 export interface SweepResult {
   placements: SweptPlacementModule[]
+  slotObservations: AdSlotObservation[]
+  slots: TrackedAdSlot[]
   rawPlacementRecords: SweptRawPlacementRecord[]
   rawPlacementRecordCount: number
   creativeCount: number
@@ -101,6 +106,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   };
 
   const placements: SweptPlacementModule[] = [];
+  const slotObservations: AdSlotObservation[] = [];
   const rawPlacementRecords: SweptRawPlacementRecord[] = [];
   const viewportsWithAds: number[] = [];
   let rawPlacementRecordCount = 0;
@@ -180,6 +186,12 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     });
     rawPlacementRecordCount += rawRecords.length;
     rawPlacementRecords.push(...rawRecords.map((record) => ({ ...record, sweepIndex })));
+    slotObservations.push(...toSlotObservations(
+      rawRecords,
+      options.slotCatalog ?? [],
+      sweepIndex,
+      size,
+    ));
     const found = groupViewportPlacements(rawRecords);
     const changedPlacements = mergeSweptPlacements(placements, found, sweepIndex, size);
     if (found.length > 0) {
@@ -233,9 +245,22 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     body: JSON.stringify(placements, null, 2),
     contentType: 'application/json',
   });
+  const slots = trackAdSlots(slotObservations);
+  if (options.slotCatalog) {
+    await testInfo.attach(`${slug(options.pageName)}-slot-observations.json`, {
+      body: JSON.stringify(slotObservations, null, 2),
+      contentType: 'application/json',
+    });
+    await testInfo.attach(`${slug(options.pageName)}-slots.json`, {
+      body: JSON.stringify(slots, null, 2),
+      contentType: 'application/json',
+    });
+  }
 
   return {
     placements,
+    slotObservations,
+    slots,
     rawPlacementRecords,
     rawPlacementRecordCount,
     creativeCount: placements.reduce((count, placement) => count + placement.creatives.length, 0),
@@ -248,6 +273,66 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     retryCounts,
     lastSuccessfulSweep,
   };
+}
+
+function toSlotObservations(
+  records: AdPlacementRecord[],
+  catalog: readonly AdSlotTemplate[],
+  sweepIndex: number,
+  size: ScreenSize,
+): AdSlotObservation[] {
+  const observations: AdSlotObservation[] = [];
+
+  for (const record of records) {
+    const structuralIdentifier = record.source.identifier ?? record.source.resourceId ?? record.label;
+    const candidates = catalog.filter((slot) => slot.structuralSelectors.includes(structuralIdentifier));
+    if (candidates.length === 0) continue;
+
+    const template = matchingTemplate(record, candidates);
+    if (!template) continue;
+    observations.push({
+      page: template.page,
+      logicalName: template.logicalName,
+      template: template.template,
+      structuralIdentifier,
+      sweepIndex,
+      bounds: record.bounds,
+      visibleFraction: visibleFraction(record.bounds, size),
+      disclosurePresent: record.sponsored_disclosure_present,
+      evidence: record.evidence,
+    });
+  }
+
+  return observations;
+}
+
+function matchingTemplate(
+  record: AdPlacementRecord,
+  candidates: readonly AdSlotTemplate[],
+): AdSlotTemplate | undefined {
+  const uniqueCandidates = candidates.filter((candidate, index) =>
+    candidates.findIndex((other) =>
+      other.logicalName === candidate.logicalName && other.template === candidate.template) === index);
+  const exact = uniqueCandidates.find((candidate) => candidate.template === record.ad_format);
+  if (exact) return exact;
+
+  const ratio = record.bounds.width / Math.max(1, record.bounds.height);
+  return uniqueCandidates
+    .filter((candidate) => candidate.expectedSize !== null)
+    .map((candidate) => ({
+      candidate,
+      distance: Math.abs(ratio - candidate.expectedSize!.width / candidate.expectedSize!.height),
+    }))
+    .sort((left, right) => left.distance - right.distance)[0]?.candidate ?? uniqueCandidates[0];
+}
+
+function visibleFraction(bounds: Bounds, size: ScreenSize): number {
+  const visibleLeft = Math.max(bounds.x, 0);
+  const visibleRight = Math.min(bounds.x + bounds.width, size.width);
+  const visibleTop = Math.max(bounds.y, 0);
+  const visibleBottom = Math.min(bounds.y + bounds.height, size.height);
+  const visibleArea = Math.max(0, visibleRight - visibleLeft) * Math.max(0, visibleBottom - visibleTop);
+  return Math.min(1, visibleArea / Math.max(1, bounds.width * bounds.height));
 }
 
 interface TreeReadOptions {

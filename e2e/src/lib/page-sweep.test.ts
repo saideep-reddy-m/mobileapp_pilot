@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { ScreenSize, ViewNode } from '@mywright/protocol';
+import { HOME_SLOT_CATALOG } from './bestbuy-home-slot-catalog.js';
 import { sweepPage, type SweepScreen } from './page-sweep.js';
 
 function node(overrides: Partial<ViewNode> & { type?: string } = {}): ViewNode {
@@ -238,6 +239,35 @@ test('sweepPage dedupes overlapping placements but preserves duplicate ads in th
   expect(result.placements.map((placement) => placement.lastSweepIndex)).toEqual([1, 1]);
   expect(result.rawPlacementRecordCount).toBe(3);
   expect(result.creativeCount).toBe(2);
+});
+
+test('sweepPage returns and attaches creative-independent slot tracks', async () => {
+  const marquee = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 80, y: 336, width: 560, height: 88 },
+  });
+  const testInfo = new FakeTestInfo();
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[marquee], [footerNode()]]),
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, testInfo);
+
+  expect(result.slotObservations).toHaveLength(1);
+  expect(result.slotObservations[0]).toMatchObject({
+    logicalName: 'marquee',
+    template: 'marquee_320x50',
+    structuralIdentifier: 'Generic-Custom-AdBanner-Component-TestID',
+  });
+  expect(result.slots.map((slot) => slot.slotId)).toEqual(['home:marquee:1']);
+  expect(testInfo.attachments.map((attachment) => attachment.name)).toContain(
+    'home-slot-observations.json',
+  );
+  expect(testInfo.attachments.map((attachment) => attachment.name)).toContain('home-slots.json');
 });
 
 test('sweepPage merges a partially visible panel with its full adjacent-sweep observation', async () => {

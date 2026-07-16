@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import type { ScreenSize, ViewNode } from '@mywright/protocol';
+import { HOME_SLOT_CATALOG } from './bestbuy-home-slot-catalog.js';
 import { sweepPage, type SweepScreen } from './page-sweep.js';
 
 interface FixtureNode {
@@ -71,6 +72,7 @@ test('groups the labeled Best Buy Home synthetic topology into expected modules'
     screen: new FixtureScreen(trees),
     screenSize: async () => screenSize,
     pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
     footerSentinels: ['BestBuy-Page-Footer-TestID'],
     maxSweeps: 13,
     settleMs: 0,
@@ -82,6 +84,7 @@ test('groups the labeled Best Buy Home synthetic topology into expected modules'
   expect(result.placements).toHaveLength(fixture.expected.placementCount);
   expect(result.creativeCount).toBe(fixture.expected.creativeCount);
   expect(result.placements.map((placement) => placement.format)).toEqual(fixture.expected.formats);
+  expect(result.slots).toHaveLength(5);
 });
 
 function hydrateNode(input: FixtureNode): ViewNode {

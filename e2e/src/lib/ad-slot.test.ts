@@ -26,6 +26,7 @@ test('Home slot catalog uses structural evidence without campaign copy', () => {
   expect(HOME_SLOT_CATALOG[4]?.structuralSelectors).toContain(
     'Sponsored-Layout-Container-TestID',
   );
+  expect(HOME_SLOT_CATALOG[4]?.disclosureSelectors).toContain('sponsored-label-TestID');
   expect(HOME_SLOT_CATALOG.slice(1).every((slot) => slot.disclosureRequired)).toBe(true);
   expect(JSON.stringify(HOME_SLOT_CATALOG)).not.toMatch(
     /Klarna|Instacart|Meta Glasses|Appreciation Event/,
