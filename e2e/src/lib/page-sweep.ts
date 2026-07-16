@@ -546,11 +546,13 @@ function mergeSweptPlacements(
 
   for (const candidate of candidates) {
     const observation = placementObservation(candidate, sweepIndex, size);
-    const matchIndex = placements.findIndex((existing, index) =>
-      !matchedPlacementIndexes.has(index) &&
-      sweepIndex > existing.lastSweepIndex &&
-      sweepIndex - existing.lastSweepIndex <= MAX_PLACEMENT_SWEEP_DISTANCE &&
-      isSamePlacement(existing, candidate, sweepIndex, size));
+    const matchIndex = matchingPlacementIndex(
+      placements,
+      candidate,
+      sweepIndex,
+      size,
+      matchedPlacementIndexes,
+    );
 
     if (matchIndex === -1) {
       const created: SweptPlacementModule = {
@@ -588,6 +590,31 @@ function mergeSweptPlacements(
   return changed;
 }
 
+function matchingPlacementIndex(
+  placements: SweptPlacementModule[],
+  candidate: AdPlacementModule,
+  sweepIndex: number,
+  size: ScreenSize,
+  usedIndexes: Set<number>,
+): number {
+  return placements
+    .map((placement, index) => ({
+      placement,
+      index,
+      sweepDistance: sweepIndex - placement.lastSweepIndex,
+      displacement: lastPlacementBounds(placement).y - candidate.bounds.y,
+    }))
+    .filter(({ placement, index, sweepDistance }) =>
+      !usedIndexes.has(index) &&
+      sweepDistance > 0 &&
+      sweepDistance <= MAX_PLACEMENT_SWEEP_DISTANCE &&
+      isSamePlacement(placement, candidate, sweepIndex, size))
+    .sort((left, right) =>
+      placementContinuityRank(left.displacement) - placementContinuityRank(right.displacement) ||
+      left.sweepDistance - right.sweepDistance ||
+      Math.abs(left.displacement) - Math.abs(right.displacement))[0]?.index ?? -1;
+}
+
 function isSamePlacement(
   existing: SweptPlacementModule,
   candidate: AdPlacementModule,
@@ -598,7 +625,7 @@ function isSamePlacement(
   if (existing.placementType !== candidate.placementType) return false;
   if (!formatsCompatible(existing.format, candidate.format)) return false;
 
-  const previousBounds = existing.observations[existing.observations.length - 1]!.bounds;
+  const previousBounds = lastPlacementBounds(existing);
   if (horizontalBand(previousBounds, size.width) !== horizontalBand(candidate.bounds, size.width)) return false;
   if (horizontalOverlap(previousBounds, candidate.bounds) < 0.5) return false;
 
@@ -606,6 +633,10 @@ function isSamePlacement(
   const displacement = previousBounds.y - candidate.bounds.y;
   if (displacement < -PLACEMENT_DOWNWARD_TOLERANCE_PX ||
     displacement > MAX_PLACEMENT_DISPLACEMENT_PX * sweepDistance) {
+    return false;
+  }
+  if (Math.abs(displacement) <= PLACEMENT_DOWNWARD_TOLERANCE_PX &&
+    hasMaterialShapeChange(previousBounds, candidate.bounds)) {
     return false;
   }
 
@@ -666,6 +697,21 @@ function nonAdAnchors(identifiers: string[]): string[] {
 
 function isAdStructuralIdentifier(identifier: string): boolean {
   return /(ad[-_]?banner|ad[-_]?placement|ad[-_]?slot|sponsor|advert|promot)/i.test(identifier);
+}
+
+function lastPlacementBounds(placement: SweptPlacementModule): Bounds {
+  return placement.observations[placement.observations.length - 1]!.bounds;
+}
+
+function placementContinuityRank(displacement: number): number {
+  return displacement > PLACEMENT_DOWNWARD_TOLERANCE_PX ? 0 : 1;
+}
+
+function hasMaterialShapeChange(left: Bounds, right: Bounds): boolean {
+  if (left.width <= 0 || left.height <= 0 || right.width <= 0 || right.height <= 0) return false;
+  const leftRatio = left.width / left.height;
+  const rightRatio = right.width / right.height;
+  return Math.abs(leftRatio - rightRatio) / Math.max(leftRatio, rightRatio) > 0.15;
 }
 
 function normalize(value: string): string {

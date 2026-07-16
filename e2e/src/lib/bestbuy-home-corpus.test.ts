@@ -18,6 +18,7 @@ interface TopologyFixture {
     placementCount: number;
     creativeCount: number;
     formats: string[];
+    slotFormats: string[];
   };
   viewports: Array<{
     sweepIndex: number;
@@ -85,6 +86,7 @@ test('groups the labeled Best Buy Home synthetic topology into expected modules'
   expect(result.creativeCount).toBe(fixture.expected.creativeCount);
   expect(result.placements.map((placement) => placement.format)).toEqual(fixture.expected.formats);
   expect(result.slots).toHaveLength(5);
+  expect(result.slots.map((slot) => slot.template)).toEqual(fixture.expected.slotFormats);
 });
 
 function hydrateNode(input: FixtureNode): ViewNode {

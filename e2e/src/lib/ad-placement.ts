@@ -1,4 +1,5 @@
 import type { Bounds, ViewNode } from '@mywright/protocol';
+import { slug } from './sweep-geometry.js';
 
 const AD_LABEL = /\b(ad|advert|advertisement|sponsored|promoted)\b/i;
 
@@ -153,10 +154,6 @@ function placementType(node: ViewNode, creativeText: string): AdPlacementType {
 }
 
 function adFormat(node: ViewNode): AdFormat {
-  const { width, height } = node.bounds;
-  if (isApproxSize(width, height, 320, 50)) return 'marquee_320x50';
-  if (isApproxSize(width, height, 320, 100)) return 'leaderboard_320x100';
-  if (isApproxSize(width, height, 300, 250)) return 'panel_300x250';
   if (isSponsoredRecommendation(node, accessibleText(node))) return 'sponsored_product_module';
 
   return 'unknown';
@@ -174,16 +171,8 @@ function isSponsoredIdentifier(node: ViewNode): boolean {
   return /sponsor/i.test([node.identifier, node.resourceId].filter(Boolean).join(' '));
 }
 
-function isApproxSize(width: number, height: number, expectedWidth: number, expectedHeight: number): boolean {
-  return Math.abs(width - expectedWidth) <= 24 && Math.abs(height - expectedHeight) <= 24;
-}
-
 function placementGroupId(context: PlacementContext, creativeText: string): string {
   return `${context.screen.toLowerCase()}:${context.placementName}:${slug(creativeText)}`;
-}
-
-function slug(input: string): string {
-  return input.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 function creativeTextNear(nodes: ViewNode[], labelNode: ViewNode): string {

@@ -107,7 +107,7 @@ test('classifies sponsored recommendation modules and child products as ads', ()
   ]);
 });
 
-test('classifies IAB-style mobile display formats from ad dimensions', () => {
+test('detects generic display ads without assigning design formats from raw dimensions', () => {
   const tree: ViewNode[] = [
     node({
       type: 'android.view.View',
@@ -135,10 +135,11 @@ test('classifies IAB-style mobile display formats from ad dimensions', () => {
     placementName: 'home_sweep_formats',
   });
 
+  expect(placements.every((placement) => placement.placement_type === 'display_ad')).toBe(true);
   expect(placements.map((placement) => placement.ad_format)).toEqual([
-    'marquee_320x50',
-    'leaderboard_320x100',
-    'panel_300x250',
+    'unknown',
+    'unknown',
+    'unknown',
   ]);
 });
 

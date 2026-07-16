@@ -6,6 +6,13 @@
     "placementCount": 5,
     "creativeCount": 6,
     "formats": [
+      "unknown",
+      "unknown",
+      "unknown",
+      "unknown",
+      "sponsored_product_module"
+    ],
+    "slotFormats": [
       "marquee_320x50",
       "panel_300x250",
       "panel_300x250",

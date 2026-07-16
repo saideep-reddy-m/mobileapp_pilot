@@ -78,7 +78,7 @@ test('keeps an identifier-only display banner as one confirmed module', () => {
       bounds: { x: 0, y: 100, width: 320, height: 50 },
       creative_text: 'Save $80 on JBL Tour Pro 3',
       placement_type: 'display_ad',
-      ad_format: 'marquee_320x50',
+      ad_format: 'unknown',
       sponsored_disclosure_present: false,
       source: { identifier: 'Generic-Custom-AdBanner-Component-TestID', resourceId: null, ancestry: [] },
       evidence: ['ad-identifier'],
@@ -88,7 +88,7 @@ test('keeps an identifier-only display banner as one confirmed module', () => {
   expect(modules).toHaveLength(1);
   expect(modules[0]).toMatchObject({
     placementType: 'display_ad',
-    format: 'marquee_320x50',
+    format: 'unknown',
     confidence: 'confirmed',
     disclosurePresent: false,
     sourceRecordCount: 1,

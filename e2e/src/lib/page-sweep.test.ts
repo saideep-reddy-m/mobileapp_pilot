@@ -323,6 +323,29 @@ test('sweepPage keeps text-less placements separate within one viewport', async 
   expect(result.placements.map((placement) => placement.firstSweepIndex)).toEqual([0, 0]);
 });
 
+test('sweepPage prefers scroll progress when matching ambiguous same-selector placements', async () => {
+  const banner = (y: number) => node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 20, y, width: 300, height: 250 },
+  });
+  const screen = new FakeScreen([
+    [banner(100), banner(500)],
+    [banner(100)],
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.placements).toHaveLength(2);
+  expect(result.placements.map((placement) => placement.lastSweepIndex)).toEqual([0, 1]);
+});
+
 test('sweepPage returns and attaches creative-independent slot tracks', async () => {
   const marquee = node({
     identifier: 'Generic-Custom-AdBanner-Component-TestID',
