@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { ScreenSize, ViewNode } from '@mywright/protocol';
+import sharp from 'sharp';
 import { HOME_SLOT_CATALOG } from './bestbuy-home-slot-catalog.js';
 import { sweepPage, type SweepScreen } from './page-sweep.js';
 
@@ -38,7 +39,10 @@ class FakeScreen implements SweepScreen {
   viewTreeCalls = 0;
   #readIndex = 0;
 
-  constructor(private readonly trees: Array<ViewNode[] | Error>) {}
+  constructor(
+    private readonly trees: Array<ViewNode[] | Error>,
+    private readonly screenshotBuffer: Buffer = Buffer.from('png'),
+  ) {}
 
   async viewTree(): Promise<ViewNode[]> {
     this.viewTreeCalls += 1;
@@ -50,7 +54,7 @@ class FakeScreen implements SweepScreen {
 
   async screenshot(): Promise<Buffer> {
     this.screenshotCalls.push('screen');
-    return Buffer.from('png');
+    return this.screenshotBuffer;
   }
 
   async swipe(direction: 'up', opts?: { distance?: number; startX?: number; startY?: number }): Promise<void> {
@@ -268,6 +272,68 @@ test('sweepPage returns and attaches creative-independent slot tracks', async ()
     'home-slot-observations.json',
   );
   expect(testInfo.attachments.map((attachment) => attachment.name)).toContain('home-slots.json');
+});
+
+test('sweepPage evaluates and attaches the best visible slot crop', async () => {
+  const pixels = Buffer.alloc(screenSize.width * screenSize.height * 3);
+  for (let index = 0; index < pixels.length; index += 3) {
+    const value = index % 6 === 0 ? 0 : 255;
+    pixels[index] = value;
+    pixels[index + 1] = 255 - value;
+    pixels[index + 2] = value;
+  }
+  const screenshot = await sharp(pixels, {
+    raw: { width: screenSize.width, height: screenSize.height, channels: 3 },
+  }).png().toBuffer();
+  const marquee = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 80, y: 336, width: 560, height: 88 },
+  });
+  const testInfo = new FakeTestInfo();
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[marquee], [footerNode()]], screenshot),
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, testInfo);
+
+  expect(result.slots[0]).toMatchObject({ health: 'rendered', healthReasons: [] });
+  expect(result.slots[0]?.observations[0]?.evidence).toContain('home-slot-home-marquee-1-sweep0-crop.png');
+  expect(testInfo.attachments.map((attachment) => attachment.name)).toContain(
+    'home-slot-home-marquee-1-sweep0-crop.png',
+  );
+});
+
+test('sweepPage reports a solid slot crop as blank', async () => {
+  const screenshot = await sharp({
+    create: {
+      width: screenSize.width,
+      height: screenSize.height,
+      channels: 3,
+      background: '#ffffff',
+    },
+  }).png().toBuffer();
+  const marquee = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 80, y: 336, width: 560, height: 88 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[marquee], [footerNode()]], screenshot),
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slots[0]).toMatchObject({
+    health: 'blank',
+    healthReasons: ['slot crop has insufficient pixel variation'],
+  });
 });
 
 test('sweepPage merges a partially visible panel with its full adjacent-sweep observation', async () => {

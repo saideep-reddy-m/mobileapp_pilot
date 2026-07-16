@@ -9,6 +9,7 @@ export { queryAll, type LocatorStrategy } from './query-engine.js';
 export { sleep } from './sleep.js';
 export {
   analyzeImageHealth,
+  cropImageRegion,
   IMAGE_HEALTH_THRESHOLDS,
   type ImageHealth,
 } from './image-health.js';

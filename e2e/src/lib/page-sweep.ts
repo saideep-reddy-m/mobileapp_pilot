@@ -1,5 +1,6 @@
 import type { TestInfo } from '@playwright/test';
 import type { Bounds, ScreenSize, SwipeOptions, ViewNode } from '@mywright/protocol';
+import { analyzeImageHealth, cropImageRegion, type ImageHealth } from '@mywright/core';
 import {
   accessibleText,
   captureAdPlacementsFromTree,
@@ -12,6 +13,7 @@ import {
   type AdPlacementModule,
 } from './ad-placement-group.js';
 import type { AdSlotObservation, AdSlotTemplate, TrackedAdSlot } from './ad-slot.js';
+import { evaluateAdSlotHealth } from './ad-slot-health.js';
 import { trackAdSlots } from './ad-slot-tracker.js';
 
 export interface SweepScreen {
@@ -109,6 +111,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   const slotObservations: AdSlotObservation[] = [];
   const rawPlacementRecords: SweptRawPlacementRecord[] = [];
   const viewportsWithAds: number[] = [];
+  const slotSweepScreenshots = new Map<number, Buffer>();
   let rawPlacementRecordCount = 0;
   let previousFingerprint = '';
   let stableFingerprintCount = 0;
@@ -186,12 +189,13 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     });
     rawPlacementRecordCount += rawRecords.length;
     rawPlacementRecords.push(...rawRecords.map((record) => ({ ...record, sweepIndex })));
-    slotObservations.push(...toSlotObservations(
+    const currentSlotObservations = toSlotObservations(
       rawRecords,
       options.slotCatalog ?? [],
       sweepIndex,
       size,
-    ));
+    );
+    slotObservations.push(...currentSlotObservations);
     const found = groupViewportPlacements(rawRecords);
     const changedPlacements = mergeSweptPlacements(placements, found, sweepIndex, size);
     if (found.length > 0) {
@@ -208,9 +212,18 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
       noScrollProgressCount >= NO_SCROLL_PROGRESS_LIMIT ||
       sweepIndex === maxSweeps - 1;
 
-    if (shouldAttachScreenshot && lastAttachedSweep !== sweepIndex) {
-      await attachScreenshot(testInfo, options.pageName, sweepIndex, await options.screen.screenshot());
-      lastAttachedSweep = sweepIndex;
+    const needsSlotScreenshot = currentSlotObservations.length > 0;
+    if ((shouldAttachScreenshot || needsSlotScreenshot) && lastAttachedSweep !== sweepIndex) {
+      try {
+        const screenshot = await options.screen.screenshot();
+        if (needsSlotScreenshot) slotSweepScreenshots.set(sweepIndex, screenshot);
+        if (shouldAttachScreenshot) {
+          await attachScreenshot(testInfo, options.pageName, sweepIndex, screenshot);
+          lastAttachedSweep = sweepIndex;
+        }
+      } catch (error) {
+        errors.push(`Screenshot capture failed at sweep ${sweepIndex}: ${errorMessage(error)}`);
+      }
     }
 
     const terminalReason = hasFooter
@@ -247,6 +260,15 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   });
   const slots = trackAdSlots(slotObservations);
   if (options.slotCatalog) {
+    await evaluateTrackedSlots(
+      slots,
+      options.slotCatalog,
+      slotSweepScreenshots,
+      size,
+      options.pageName,
+      testInfo,
+      errors,
+    );
     await testInfo.attach(`${slug(options.pageName)}-slot-observations.json`, {
       body: JSON.stringify(slotObservations, null, 2),
       contentType: 'application/json',
@@ -273,6 +295,58 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     retryCounts,
     lastSuccessfulSweep,
   };
+}
+
+async function evaluateTrackedSlots(
+  slots: TrackedAdSlot[],
+  catalog: readonly AdSlotTemplate[],
+  screenshots: ReadonlyMap<number, Buffer>,
+  size: ScreenSize,
+  pageName: string,
+  testInfo: Pick<TestInfo, 'attach'>,
+  errors: string[],
+): Promise<void> {
+  for (const slot of slots) {
+    const template = catalog.find((candidate) =>
+      candidate.page === slot.page &&
+      candidate.logicalName === slot.logicalName &&
+      candidate.template === slot.template);
+    if (!template) continue;
+
+    const bestObservation = [...slot.observations].sort((left, right) =>
+      right.visibleFraction - left.visibleFraction ||
+      boundsArea(right.bounds) - boundsArea(left.bounds))[0];
+    let pixelHealth: ImageHealth | undefined;
+
+    if (bestObservation) {
+      const screenshot = screenshots.get(bestObservation.sweepIndex);
+      if (screenshot) {
+        try {
+          const crop = await cropImageRegion(screenshot, bestObservation.bounds, size);
+          if (crop) {
+            pixelHealth = await analyzeImageHealth(crop);
+            const evidenceName = `${slug(pageName)}-slot-${slug(slot.slotId)}-sweep${bestObservation.sweepIndex}-crop.png`;
+            await testInfo.attach(evidenceName, { body: crop, contentType: 'image/png' });
+            bestObservation.evidence = unique([...bestObservation.evidence, evidenceName]);
+          }
+        } catch (error) {
+          errors.push(`Slot crop analysis failed for ${slot.slotId}: ${errorMessage(error)}`);
+        }
+      }
+    }
+
+    const evaluation = evaluateAdSlotHealth(slot, template, {
+      viewport: size,
+      pixelHealth,
+      peerSlots: slots,
+    });
+    slot.health = evaluation.status;
+    slot.healthReasons = evaluation.reasons;
+  }
+}
+
+function boundsArea(bounds: Bounds): number {
+  return Math.max(0, bounds.width) * Math.max(0, bounds.height);
 }
 
 function toSlotObservations(

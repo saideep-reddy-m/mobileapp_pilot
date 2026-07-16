@@ -1,5 +1,5 @@
-import sharp from 'sharp';
 import type { MobilewrightDriver, ViewNode, Bounds, SwipeDirection, ScreenSize } from '@mywright/protocol';
+import { cropImageRegion } from './image-health.js';
 import { queryAll, type LocatorStrategy } from './query-engine.js';
 import { sleep } from './sleep.js';
 import { runStep, type StepLocation } from './stackTrace.js';
@@ -429,16 +429,9 @@ async function cropToElement(
   bounds: Bounds,
   screenSize: { width: number; height: number },
 ): Promise<Buffer> {
-  const metadata = await sharp(screenshot).metadata();
-  const scale = (metadata.width ?? 1) / screenSize.width;
-  return sharp(screenshot)
-    .extract({
-      left: Math.round(bounds.x * scale),
-      top: Math.round(bounds.y * scale),
-      width: Math.round(bounds.width * scale),
-      height: Math.round(bounds.height * scale),
-    })
-    .toBuffer();
+  const crop = await cropImageRegion(screenshot, bounds, screenSize);
+  if (!crop) throw new Error('Element bounds do not intersect the screenshot');
+  return crop;
 }
 
 function centerOf(bounds: Bounds): { x: number; y: number } {
