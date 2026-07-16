@@ -170,3 +170,54 @@ validation remains pending; PLP is still the next page-sweep consumer.
 - Report for a 20+ sweep run stays under ~5MB (spot-check `mywright-report/` size).
 - No stale `.js` siblings under `e2e/src` after the build (`find e2e/src -name '*.js'`
   → empty).
+
+## 13.9 Slot-identity redesign (BUILD SPEC — from the 2026-07-16 code review)
+
+A 24-commit review (13 confirmed findings) showed the slot pipeline's remaining
+defects share one root cause: **slot identity is derived from per-sweep geometry,
+which is unstable by nature** (device-pixel bounds vs design-point sizes, viewport
+clipping, one-sweep observation gaps, rotating duplicate nodes). Fix the identity
+model once instead of patching each symptom:
+
+1. **Normalize geometry before classification.** Convert runtime bounds to
+   density-independent points using `ScreenSize.scale` (fetch alongside width/height)
+   before comparing to design sizes. Verified: the 320x50 marquee renders at 560x88
+   raw — every display ad currently classifies as `unknown` and falls to the
+   aspect-ratio fallback.
+2. **Never classify clipped fragments.** Android reports bounds pre-clipped to the
+   viewport (corpus-verified: all records inside 720x1280, so `visibleFraction` is
+   always ~1 and the `clipped` health status is dead code). An observation whose
+   bounds touch the viewport top/bottom edge is a *fragment*: match it to an
+   existing slot by structural identifier + horizontal band, never by template, and
+   drop the `clipped` health branch in favor of edge-touch detection.
+3. **Slot identity = structural identifier + page position band, not template.**
+   The template-equality continuity rule (`ad-slot-tracker.ts`) is what mints
+   phantom slots when the ratio fallback flips template between sweeps
+   (corpus: same AdBanner → panel/marquee/leaderboard in sweeps 6-8). Template
+   becomes a *property* of the slot (chosen from its best unclipped observation),
+   not its identity.
+4. **Tolerate observation gaps.** Continuity currently requires strictly
+   consecutive sweeps; allow a configurable gap (≥2 sweeps) so a one-dump dropout
+   doesn't mint a new `encounterOrdinal` and misbind catalog `referenceInstance`.
+5. **Dedupe same-sweep observations** (identical/nested bounds, same identifier —
+   rotating creatives expose outgoing+incoming nodes) before tracking, so phantom
+   'overlapped' health verdicts disappear.
+6. **Placement dedupe must survive gaps too**: `mergeSweptPlacements`'s
+   adjacent-sweep-only rule re-mints modules after a flicker; restore run-global
+   matching (identifier + banded position), and give text-less webview banners an
+   identity that doesn't depend on `creativeTextNear` output (which shifts with
+   the viewport).
+7. **One geometry/util module.** `horizontalOverlap` x3, `area` x3, `unique` x3,
+   `slug` x3, best-observation x4 (tie-breaks already differ), loading regex x2
+   (now shared) — consolidate in one `e2e/src/lib/sweep-geometry.ts` before PLP
+   multiplies consumers.
+
+Also from the review, smaller items: `adFormat`'s design sizes duplicate the slot
+catalog's `expectedSize` (single owner: the catalog); the slot catalog duplicates
+testIDs owned by `home.skill.json` (derive templates from skill metadata);
+`validateSkill` skips the `actions` block; e2e imports `@mywright/core` without
+declaring it; `attachEvery`/`overlapFraction` options are dead; generated page
+objects lack a do-not-edit header. Interim fixes landed 2026-07-16: evidence-gating
+assertions (observed slots > 0, no silent screenshot failures), transient
+tree-outage tolerance (one skipped, two consecutive abort), shared loading
+heuristic between sweep and reports.
