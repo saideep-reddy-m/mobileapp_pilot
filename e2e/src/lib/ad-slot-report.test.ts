@@ -6,13 +6,14 @@ import type { SweepEndReason, SweepResult } from './page-sweep.js';
 
 function trackedSlot(index: number): TrackedAdSlot {
   const catalogSlot = HOME_SLOT_CATALOG[index]!;
-  const ordinal = catalogSlot.referenceInstance;
+  const ordinal = index + 1;
   return {
-    slotId: `${catalogSlot.page}:${catalogSlot.logicalName}:${ordinal}`,
+    slotId: `${catalogSlot.page}:${catalogSlot.structuralSelectors[0]!.toLowerCase()}:band-5:${ordinal}`,
     page: catalogSlot.page,
     logicalName: catalogSlot.logicalName,
     template: catalogSlot.template,
     structuralIdentifier: catalogSlot.structuralSelectors[0]!,
+    horizontalBand: 5,
     encounterOrdinal: ordinal,
     firstSweepIndex: index + 3,
     lastSweepIndex: index + 4,
@@ -100,6 +101,7 @@ test('reports design, runtime, disclosure, analytics, and evidence for every exp
   expect(panel).toMatchObject({
     expected: true,
     observed: true,
+    runtimeSlotId: 'home:generic-custom-adbanner-component-testid:band-5:2',
     referenceInstance: 1,
     logicalName: 'panel',
     template: 'panel_300x250',

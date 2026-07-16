@@ -40,6 +40,7 @@ function slot(overrides: Partial<TrackedAdSlot> = {}): TrackedAdSlot {
     logicalName: 'panel',
     template: 'panel_300x250',
     structuralIdentifier: 'ad-panel',
+    horizontalBand: 5,
     encounterOrdinal: 1,
     firstSweepIndex: 1,
     lastSweepIndex: 1,

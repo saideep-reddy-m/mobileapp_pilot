@@ -16,6 +16,7 @@ import type { SweepResult } from './page-sweep.js';
 
 export interface AdSlotReportSlotV1 {
   slotId: string
+  runtimeSlotId: string | null
   expected: boolean
   observed: boolean
   referenceInstance: number | null
@@ -84,9 +85,13 @@ export function buildAdSlotReport(
   const matchedSlotIds = new Set<string>();
   const expectedSlots = catalog.map((template) => {
     const slotId = buildSlotIdentity(template, template.referenceInstance);
-    const observed = result.slots.find((slot) => slot.slotId === slotId);
+    const observed = result.slots.find((slot) =>
+      !matchedSlotIds.has(slot.slotId) &&
+      slot.page === template.page &&
+      slot.logicalName === template.logicalName &&
+      slot.template === template.template);
     if (observed) matchedSlotIds.add(observed.slotId);
-    return reportExpectedSlot(template, observed, sweepReport.completion.complete);
+    return reportExpectedSlot(template, slotId, observed, sweepReport.completion.complete);
   });
   const unexpectedSlots = result.slots
     .filter((slot) => !matchedSlotIds.has(slot.slotId))
@@ -122,11 +127,13 @@ export function buildAdSlotReport(
 
 function reportExpectedSlot(
   template: AdSlotTemplate,
+  expectedSlotId: string,
   slot: TrackedAdSlot | undefined,
   sweepComplete: boolean,
 ): AdSlotReportSlotV1 {
   if (!slot) return reportAbsentSlot(template, sweepComplete);
   return reportObservedSlot(slot, {
+    slotId: expectedSlotId,
     expected: true,
     referenceInstance: template.referenceInstance,
     expectedSize: template.expectedSize,
@@ -143,6 +150,7 @@ function reportAbsentSlot(template: AdSlotTemplate, sweepComplete: boolean): AdS
 
   return {
     slotId: buildSlotIdentity(template, template.referenceInstance),
+    runtimeSlotId: null,
     expected: true,
     observed: false,
     referenceInstance: template.referenceInstance,
@@ -173,6 +181,7 @@ function reportAbsentSlot(template: AdSlotTemplate, sweepComplete: boolean): AdS
 
 function reportUnexpectedSlot(slot: TrackedAdSlot): AdSlotReportSlotV1 {
   return reportObservedSlot(slot, {
+    slotId: slot.slotId,
     expected: false,
     referenceInstance: null,
     expectedSize: null,
@@ -184,6 +193,7 @@ function reportUnexpectedSlot(slot: TrackedAdSlot): AdSlotReportSlotV1 {
 function reportObservedSlot(
   slot: TrackedAdSlot,
   design: {
+    slotId: string
     expected: boolean
     referenceInstance: number | null
     expectedSize: { width: number; height: number } | null
@@ -199,7 +209,8 @@ function reportObservedSlot(
     : slot.healthReasons;
 
   return {
-    slotId: slot.slotId,
+    slotId: design.slotId,
+    runtimeSlotId: slot.slotId,
     expected: design.expected,
     observed: true,
     referenceInstance: design.referenceInstance,

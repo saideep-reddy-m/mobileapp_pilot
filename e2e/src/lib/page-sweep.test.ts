@@ -270,7 +270,9 @@ test('sweepPage returns and attaches creative-independent slot tracks', async ()
     fragment: false,
     horizontalBand: 5,
   });
-  expect(result.slots.map((slot) => slot.slotId)).toEqual(['home:marquee:1']);
+  expect(result.slots.map((slot) => slot.slotId)).toEqual([
+    'home:generic-custom-adbanner-component-testid:band-5:1',
+  ]);
   expect(testInfo.attachments.map((attachment) => attachment.name)).toContain(
     'home-slot-observations.json',
   );
@@ -374,9 +376,11 @@ test('sweepPage evaluates and attaches the best visible slot crop', async () => 
   }, testInfo);
 
   expect(result.slots[0]).toMatchObject({ health: 'rendered', healthReasons: [] });
-  expect(result.slots[0]?.observations[0]?.evidence).toContain('home-slot-home-marquee-1-sweep0-crop.png');
+  expect(result.slots[0]?.observations[0]?.evidence).toContain(
+    'home-slot-home-generic-custom-adbanner-component-testid-band-5-1-sweep0-crop.png',
+  );
   expect(testInfo.attachments.map((attachment) => attachment.name)).toContain(
-    'home-slot-home-marquee-1-sweep0-crop.png',
+    'home-slot-home-generic-custom-adbanner-component-testid-band-5-1-sweep0-crop.png',
   );
 });
 

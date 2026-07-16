@@ -56,6 +56,7 @@ export interface TrackedAdSlot {
   logicalName: string
   template: AdFormat
   structuralIdentifier: string
+  horizontalBand: number
   encounterOrdinal: number
   firstSweepIndex: number
   lastSweepIndex: number
