@@ -15,7 +15,12 @@ import {
 import type { AdSlotObservation, AdSlotTemplate, TrackedAdSlot } from './ad-slot.js';
 import { evaluateAdSlotHealth } from './ad-slot-health.js';
 import { trackAdSlots } from './ad-slot-tracker.js';
-import { horizontalBand, normalizeBounds, touchesVerticalEdge } from './sweep-geometry.js';
+import {
+  horizontalBand,
+  horizontalOverlap,
+  normalizeBounds,
+  touchesVerticalEdge,
+} from './sweep-geometry.js';
 
 export interface SweepScreen {
   viewTree(): Promise<ViewNode[]>
@@ -88,6 +93,9 @@ const DEFAULT_SETTLE_MS = 800;
 const DEFAULT_OVERLAP_FRACTION = 0.2;
 const DEFAULT_TREE_READ_ATTEMPTS = 3;
 const DEFAULT_LOADING_ATTEMPTS = 3;
+const MAX_PLACEMENT_SWEEP_DISTANCE = 2;
+const MAX_PLACEMENT_DISPLACEMENT_PX = 1_280;
+const PLACEMENT_DOWNWARD_TOLERANCE_PX = 32;
 const DEFAULT_TREE_RETRY_DELAY_MS = 250;
 const NO_SCROLL_PROGRESS_LIMIT = 2;
 const SCROLL_PROGRESS_TOLERANCE_PX = 2;
@@ -542,8 +550,9 @@ function mergeSweptPlacements(
     const observation = placementObservation(candidate, sweepIndex, size);
     const matchIndex = placements.findIndex((existing, index) =>
       !matchedPlacementIndexes.has(index) &&
-      existing.lastSweepIndex === sweepIndex - 1 &&
-      isSamePlacement(existing, candidate));
+      sweepIndex > existing.lastSweepIndex &&
+      sweepIndex - existing.lastSweepIndex <= MAX_PLACEMENT_SWEEP_DISTANCE &&
+      isSamePlacement(existing, candidate, sweepIndex, size));
 
     if (matchIndex === -1) {
       const created: SweptPlacementModule = {
@@ -581,11 +590,26 @@ function mergeSweptPlacements(
   return changed;
 }
 
-function isSamePlacement(existing: SweptPlacementModule, candidate: AdPlacementModule): boolean {
+function isSamePlacement(
+  existing: SweptPlacementModule,
+  candidate: AdPlacementModule,
+  sweepIndex: number,
+  size: ScreenSize,
+): boolean {
   if (existing.screen !== candidate.screen || existing.query !== candidate.query) return false;
   if (existing.placementType !== candidate.placementType) return false;
   if (!formatsCompatible(existing.format, candidate.format)) return false;
-  if (horizontalOverlap(existing.bounds, candidate.bounds) < 0.5) return false;
+
+  const previousBounds = existing.observations[existing.observations.length - 1]!.bounds;
+  if (horizontalBand(previousBounds, size.width) !== horizontalBand(candidate.bounds, size.width)) return false;
+  if (horizontalOverlap(previousBounds, candidate.bounds) < 0.5) return false;
+
+  const sweepDistance = sweepIndex - existing.lastSweepIndex;
+  const displacement = previousBounds.y - candidate.bounds.y;
+  if (displacement < -PLACEMENT_DOWNWARD_TOLERANCE_PX ||
+    displacement > MAX_PLACEMENT_DISPLACEMENT_PX * sweepDistance) {
+    return false;
+  }
 
   const existingAnchors = nonAdAnchors(existing.structuralIdentifiers);
   const candidateAnchors = nonAdAnchors(candidate.structuralIdentifiers);
@@ -594,11 +618,8 @@ function isSamePlacement(existing: SweptPlacementModule, candidate: AdPlacementM
     return false;
   }
 
-  const existingCreativeText = new Set(existing.creatives.map((creative) => normalize(creative.text)));
-  const creativeOverlap = candidate.creatives.some((creative) => existingCreativeText.has(normalize(creative.text)));
-  const strongStructuralOverlap = existing.structuralIdentifiers.some((identifier) =>
-    isStrongStructuralIdentifier(identifier) && candidate.structuralIdentifiers.includes(identifier));
-  return creativeOverlap || strongStructuralOverlap;
+  return existing.structuralIdentifiers.some((identifier) =>
+    isAdStructuralIdentifier(identifier) && candidate.structuralIdentifiers.includes(identifier));
 }
 
 function placementObservation(
@@ -627,7 +648,9 @@ function mergeCreatives(existing: AdCreative[], candidates: AdCreative[]): AdCre
   const seenText = new Set(existing.map((creative) => normalize(creative.text)));
   for (const creative of candidates) {
     const text = normalize(creative.text);
-    if (seenText.has(text)) continue;
+    const sameSource = merged.some((current) =>
+      current.sourceIdentifiers.some((identifier) => creative.sourceIdentifiers.includes(identifier)));
+    if (seenText.has(text) || sameSource) continue;
     seenText.add(text);
     merged.push(creative);
   }
@@ -643,13 +666,8 @@ function nonAdAnchors(identifiers: string[]): string[] {
     !/(ad[-_]?banner|ad[-_]?placement|ad[-_]?slot|sponsor|advert|promot)/i.test(identifier));
 }
 
-function isStrongStructuralIdentifier(identifier: string): boolean {
-  return /sponsor/i.test(identifier) && /(?:container|layout)/i.test(identifier);
-}
-
-function horizontalOverlap(left: Bounds, right: Bounds): number {
-  const overlap = Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x));
-  return overlap / Math.max(1, Math.min(left.width, right.width));
+function isAdStructuralIdentifier(identifier: string): boolean {
+  return /(ad[-_]?banner|ad[-_]?placement|ad[-_]?slot|sponsor|advert|promot)/i.test(identifier);
 }
 
 function normalize(value: string): string {

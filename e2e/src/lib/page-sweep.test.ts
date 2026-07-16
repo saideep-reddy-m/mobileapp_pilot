@@ -245,6 +245,84 @@ test('sweepPage dedupes overlapping placements but preserves duplicate ads in th
   expect(result.creativeCount).toBe(2);
 });
 
+test('sweepPage merges a text-less display placement across adjacent sweeps', async () => {
+  const banner = (y: number) => node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 20, y, width: 680, height: 120 },
+  });
+  const screen = new FakeScreen([
+    [banner(900)],
+    [banner(300)],
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.placements).toHaveLength(1);
+  expect(result.placements[0]).toMatchObject({
+    firstSweepIndex: 0,
+    lastSweepIndex: 1,
+    creatives: [],
+  });
+  expect(result.placements[0]?.observations).toHaveLength(2);
+});
+
+test('sweepPage preserves placement continuity across one missing sweep', async () => {
+  const banner = (y: number) => node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 20, y, width: 680, height: 120 },
+  });
+  const screen = new FakeScreen([
+    [banner(900)],
+    [node({ identifier: 'organic-card', text: 'Organic content' })],
+    [banner(300)],
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.placements).toHaveLength(1);
+  expect(result.placements[0]).toMatchObject({
+    firstSweepIndex: 0,
+    lastSweepIndex: 2,
+  });
+  expect(result.placements[0]?.observations).toHaveLength(2);
+});
+
+test('sweepPage keeps text-less placements separate within one viewport', async () => {
+  const banner = (y: number) => node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 20, y, width: 680, height: 120 },
+  });
+  const screen = new FakeScreen([
+    [banner(300), banner(700)],
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.placements).toHaveLength(2);
+  expect(result.placements.map((placement) => placement.firstSweepIndex)).toEqual([0, 0]);
+});
+
 test('sweepPage returns and attaches creative-independent slot tracks', async () => {
   const marquee = node({
     identifier: 'Generic-Custom-AdBanner-Component-TestID',
