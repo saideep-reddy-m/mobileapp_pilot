@@ -20,7 +20,10 @@ function trackedSlot(index: number): TrackedAdSlot {
       page: catalogSlot.page,
       logicalName: catalogSlot.logicalName,
       template: catalogSlot.template,
+      classification: catalogSlot.expectedSize ? 'measured' : 'structural',
       structuralIdentifier: catalogSlot.structuralSelectors[0]!,
+      horizontalBand: 5,
+      fragment: false,
       sweepIndex: index + 3,
       bounds: catalogSlot.expectedSize
         ? { x: 20, y: 200, ...catalogSlot.expectedSize }

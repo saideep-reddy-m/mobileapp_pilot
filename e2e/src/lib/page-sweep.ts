@@ -15,6 +15,7 @@ import {
 import type { AdSlotObservation, AdSlotTemplate, TrackedAdSlot } from './ad-slot.js';
 import { evaluateAdSlotHealth } from './ad-slot-health.js';
 import { trackAdSlots } from './ad-slot-tracker.js';
+import { horizontalBand, normalizeBounds, touchesVerticalEdge } from './sweep-geometry.js';
 
 export interface SweepScreen {
   viewTree(): Promise<ViewNode[]>
@@ -368,13 +369,17 @@ function toSlotObservations(
     const candidates = catalog.filter((slot) => slot.structuralSelectors.includes(structuralIdentifier));
     if (candidates.length === 0) continue;
 
-    const template = matchingTemplate(record, candidates);
-    if (!template) continue;
+    const fragment = touchesVerticalEdge(record.bounds, size.height);
+    const selection = classifyTemplate(record, candidates, size.scale, fragment);
+    const catalogPage = candidates[0]!.page;
     observations.push({
-      page: template.page,
-      logicalName: template.logicalName,
-      template: template.template,
+      page: selection.template?.page ?? catalogPage,
+      logicalName: selection.template?.logicalName ?? 'unclassified',
+      template: selection.template?.template ?? 'unknown',
+      classification: selection.classification,
       structuralIdentifier,
+      horizontalBand: horizontalBand(record.bounds, size.width),
+      fragment,
       sweepIndex,
       bounds: record.bounds,
       visibleFraction: visibleFraction(record.bounds, size),
@@ -386,24 +391,37 @@ function toSlotObservations(
   return observations;
 }
 
-function matchingTemplate(
+function classifyTemplate(
   record: AdPlacementRecord,
   candidates: readonly AdSlotTemplate[],
-): AdSlotTemplate | undefined {
+  scale: number,
+  fragment: boolean,
+): { template?: AdSlotTemplate; classification: AdSlotObservation['classification'] } {
   const uniqueCandidates = candidates.filter((candidate, index) =>
     candidates.findIndex((other) =>
       other.logicalName === candidate.logicalName && other.template === candidate.template) === index);
-  const exact = uniqueCandidates.find((candidate) => candidate.template === record.ad_format);
-  if (exact) return exact;
+  if (fragment) return { classification: 'unclassified' };
 
-  const ratio = record.bounds.width / Math.max(1, record.bounds.height);
-  return uniqueCandidates
+  const normalized = normalizeBounds(record.bounds, scale);
+  const measured = uniqueCandidates
     .filter((candidate) => candidate.expectedSize !== null)
     .map((candidate) => ({
       candidate,
-      distance: Math.abs(ratio - candidate.expectedSize!.width / candidate.expectedSize!.height),
+      distance:
+        Math.abs(normalized.width - candidate.expectedSize!.width) +
+        Math.abs(normalized.height - candidate.expectedSize!.height),
     }))
-    .sort((left, right) => left.distance - right.distance)[0]?.candidate ?? uniqueCandidates[0];
+    .filter(({ candidate }) =>
+      Math.abs(normalized.width - candidate.expectedSize!.width) <= 24 &&
+      Math.abs(normalized.height - candidate.expectedSize!.height) <= 24)
+    .sort((left, right) => left.distance - right.distance)[0]?.candidate;
+  if (measured) return { template: measured, classification: 'measured' };
+
+  const structural = uniqueCandidates.length === 1 && uniqueCandidates[0]?.expectedSize === null
+    ? uniqueCandidates[0]
+    : undefined;
+  if (structural) return { template: structural, classification: 'structural' };
+  return { classification: 'unclassified' };
 }
 
 function visibleFraction(bounds: Bounds, size: ScreenSize): number {

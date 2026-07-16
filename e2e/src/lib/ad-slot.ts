@@ -39,7 +39,10 @@ export interface AdSlotObservation {
   page: string
   logicalName: string
   template: AdFormat
+  classification: 'measured' | 'structural' | 'unclassified'
   structuralIdentifier: string
+  horizontalBand: number
+  fragment: boolean
   sweepIndex: number
   bounds: Bounds
   visibleFraction: number

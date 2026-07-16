@@ -254,7 +254,7 @@ test('sweepPage returns and attaches creative-independent slot tracks', async ()
 
   const result = await sweepPage({
     screen: new FakeScreen([[marquee], [footerNode()]]),
-    screenSize: async () => screenSize,
+    screenSize: async () => ({ ...screenSize, scale: 1.75 }),
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
     footerSentinels: ['Unified-Footer'],
@@ -266,12 +266,85 @@ test('sweepPage returns and attaches creative-independent slot tracks', async ()
     logicalName: 'marquee',
     template: 'marquee_320x50',
     structuralIdentifier: 'Generic-Custom-AdBanner-Component-TestID',
+    classification: 'measured',
+    fragment: false,
+    horizontalBand: 5,
   });
   expect(result.slots.map((slot) => slot.slotId)).toEqual(['home:marquee:1']);
   expect(testInfo.attachments.map((attachment) => attachment.name)).toContain(
     'home-slot-observations.json',
   );
   expect(testInfo.attachments.map((attachment) => attachment.name)).toContain('home-slots.json');
+});
+
+test('sweepPage classifies display slots from density-normalized dimensions', async () => {
+  const marquee = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 80, y: 336, width: 560, height: 88 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[marquee], [footerNode()]]),
+    screenSize: async () => ({ width: 720, height: 1280, scale: 1.75 }),
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations[0]).toMatchObject({
+    logicalName: 'marquee',
+    template: 'marquee_320x50',
+    classification: 'measured',
+    fragment: false,
+  });
+});
+
+test('sweepPage does not force a concrete template from aspect ratio alone', async () => {
+  const ratioOnlyBanner = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 40, y: 336, width: 640, height: 100 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[ratioOnlyBanner], [footerNode()]]),
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations[0]).toMatchObject({
+    logicalName: 'unclassified',
+    template: 'unknown',
+    classification: 'unclassified',
+    fragment: false,
+  });
+});
+
+test('sweepPage marks viewport-edge observations as unclassified fragments', async () => {
+  const fragment = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 80, y: 0, width: 560, height: 88 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[fragment], [footerNode()]]),
+    screenSize: async () => ({ width: 720, height: 1280, scale: 1.75 }),
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations[0]).toMatchObject({
+    logicalName: 'unclassified',
+    template: 'unknown',
+    classification: 'unclassified',
+    fragment: true,
+    horizontalBand: 5,
+  });
 });
 
 test('sweepPage evaluates and attaches the best visible slot crop', async () => {
@@ -293,7 +366,7 @@ test('sweepPage evaluates and attaches the best visible slot crop', async () => 
 
   const result = await sweepPage({
     screen: new FakeScreen([[marquee], [footerNode()]], screenshot),
-    screenSize: async () => screenSize,
+    screenSize: async () => ({ ...screenSize, scale: 1.75 }),
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
     footerSentinels: ['Unified-Footer'],
@@ -323,7 +396,7 @@ test('sweepPage reports a solid slot crop as blank', async () => {
 
   const result = await sweepPage({
     screen: new FakeScreen([[marquee], [footerNode()]], screenshot),
-    screenSize: async () => screenSize,
+    screenSize: async () => ({ ...screenSize, scale: 1.75 }),
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
     footerSentinels: ['Unified-Footer'],
