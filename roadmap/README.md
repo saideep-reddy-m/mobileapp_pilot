@@ -22,6 +22,7 @@ and an autonomous loop that strengthens skills with every run.
 | 11 | [Self-improvement loop](11-self-improvement-loop.md) | How the system learns and upgrades itself automatically |
 | 12 | [Run reports with evidence](12-run-reports.md) | Playwright-style HTML report + placement dashboard after every run |
 | 13 | [Full-page sweep](13-full-page-sweep.md) | **Build spec:** scroll every page to its true end (footer ads included) and capture placements per viewport |
+| 14 | [Trustworthy measurement](14-trustworthy-measurement.md) | **Build spec:** calibration against human-counted truth, honest uncertainty, self-checking invariants — what makes the ad reports defensible |
 
 ## How this roadmap stays alive
 
