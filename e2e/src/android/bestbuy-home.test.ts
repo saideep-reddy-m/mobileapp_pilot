@@ -1,8 +1,13 @@
-import type { ViewNode } from '@mywright/protocol';
 import { test, expect } from '@mywright/test';
-import { captureAdPlacementsFromTree, flattenTree, accessibleText } from '../lib/ad-placement.js';
+import type { ViewNode } from '@mywright/protocol';
+import { accessibleText, flattenTree } from '../lib/ad-placement.js';
+import { buildAdSweepReport } from '../lib/ad-sweep-report.js';
+import { buildAdSlotReport } from '../lib/ad-slot-report.js';
+import { HOME_SLOT_CATALOG } from '../lib/bestbuy-home-slot-catalog.js';
+import { sweepPage } from '../lib/page-sweep.js';
 
 const BESTBUY_BUNDLE_ID = 'com.bestbuy.android';
+const BESTBUY_APP_VERSION = '26.6.11';
 
 // Identifiers below were read directly off a running com.bestbuy.android
 // (v26.6.11) home screen via `mobilecli dump ui` -- the app ships React
@@ -13,8 +18,14 @@ const HOME_CART_BUTTON = 'cartButton-UnifiedHeader-TestID';
 // First hydrated body block — the signal that home content (not just the
 // header chrome) has finished loading past the splash animation.
 const HOME_STORY_BLOCK = 'story-boundary';
-const MAX_SCROLL_SWEEPS = 8;
-const SCROLL_SETTLE_MS = 800;
+const HOME_SWEEP_CAP = 45;
+const HOME_MIN_FULL_PAGE_SWEEPS = 20;
+// Lazy Home sections have remained skeletonized for longer than four seconds
+// on the Android emulator, then hydrated without intervention. Give this live
+// canary a page-specific budget without weakening the shared sweep defaults.
+const HOME_LOADING_ATTEMPTS = 30;
+const HOME_TREE_READ_ATTEMPTS = 3;
+const HOME_TREE_RETRY_DELAY_MS = 1_000;
 const TAB_BAR_ITEMS = [
   'bottomTabItem-Home',
   'bottomTabItem-Products',
@@ -30,9 +41,12 @@ test.use({ platform: 'android' });
 // 5s expect timeout on a COLD launch (first launch after the emulator has
 // been idle). Gate readiness on the search field with a generous timeout so
 // every test starts from a rendered home screen rather than racing cold start.
-const COLD_START_TIMEOUT_MS = 30_000;
+const COLD_START_TIMEOUT_MS = 60_000;
+const FULL_PAGE_SWEEP_TIMEOUT_MS = 600_000;
 
 test.describe('Best Buy Android home', () => {
+  test.describe.configure({ timeout: FULL_PAGE_SWEEP_TIMEOUT_MS });
+
   test.beforeEach(async ({ device, screen }) => {
     await device.terminateApp(BESTBUY_BUNDLE_ID).catch(() => {});
     await device.launchApp(BESTBUY_BUNDLE_ID);
@@ -50,7 +64,7 @@ test.describe('Best Buy Android home', () => {
     }
   });
 
-  test('captures home page ad/promo placements', async ({ screen }, testInfo) => {
+  test('captures home page ad/promo placements', async ({ device, screen }, testInfo) => {
     // The header (and its search field) renders BEFORE the home body: observed
     // live, a Lottie "Membership app splash" (splashAnimLottie) still covers
     // the body while the beforeEach search-field gate already passes. Banners
@@ -60,79 +74,63 @@ test.describe('Best Buy Android home', () => {
       timeout: COLD_START_TIMEOUT_MS,
     });
 
-    // Sweep the whole page: capture the current viewport, swipe up, repeat.
-    // Ads exist below the fold too, so a single-viewport capture undercounts.
-    // Stop when the tree stops changing (reached the bottom) or after
-    // MAX_SCROLL_SWEEPS as a runaway guard.
-    const allPlacements = [];
-    const seenPlacements = new Set<string>();
-    let firstTree: ViewNode[] | null = null;
-    let previousFingerprint = '';
+    const result = await sweepPage({
+      screen,
+      screenSize: () => device.screenSize(),
+      pageName: 'Home',
+      maxSweeps: HOME_SWEEP_CAP,
+      settleMs: 800,
+      loadingRetries: HOME_LOADING_ATTEMPTS,
+      treeReadRetries: HOME_TREE_READ_ATTEMPTS,
+      treeRetryDelayMs: HOME_TREE_RETRY_DELAY_MS,
+      slotCatalog: HOME_SLOT_CATALOG,
+    }, testInfo);
 
-    for (let sweep = 0; sweep <= MAX_SCROLL_SWEEPS; sweep++) {
-      if (sweep > 0) {
-        await screen.swipe('up', { distance: 600 });
-        await sleep(SCROLL_SETTLE_MS);
-      }
-
-      const tree = await screen.viewTree();
-      firstTree ??= tree;
-
-      const fingerprint = flattenTree(tree)
-        .map((node) => `${node.identifier ?? node.text ?? ''}@${node.bounds.y}`)
-        .join('|');
-      if (fingerprint === previousFingerprint) break; // bottom reached
-      previousFingerprint = fingerprint;
-
-      await testInfo.attach(`bestbuy-home-sweep${sweep}-screenshot`, {
-        body: await screen.screenshot(),
-        contentType: 'image/png',
-      });
-
-      // isAdNode matches both human-readable "Sponsored"/"Ad" labels and
-      // ad-ish identifiers ("...AdBanner...", "...sponsored..."). Banner
-      // creatives render inside a WebView that is opaque to the native tree,
-      // so the cropped screenshot is the reviewable evidence for WHAT the ad
-      // is; the tree only proves one is there.
-      const placements = captureAdPlacementsFromTree(tree, {
-        screen: 'Home',
-        query: '',
-        placementName: `home_sweep_${sweep}`,
-      });
-
-      for (const placement of placements) {
-        // Dedupe across sweeps: the same banner is visible in overlapping
-        // viewports. Identity = what it is + its size (y shifts as we scroll).
-        const key = `${placement.label}|${placement.creative_text}|${placement.bounds.width}x${placement.bounds.height}`;
-        if (seenPlacements.has(key)) continue;
-        seenPlacements.add(key);
-        allPlacements.push({ ...placement, sweep });
-      }
-    }
-
-    await testInfo.attach('bestbuy-home-view-tree.json', {
-      body: JSON.stringify(firstTree, null, 2),
+    const timestamp = new Date().toISOString();
+    const reportMetadata = {
+      runId: `bestbuy-home-${timestamp.replace(/[^0-9]/g, '')}`,
+      timestamp,
+      appBundleId: BESTBUY_BUNDLE_ID,
+      appVersion: BESTBUY_APP_VERSION,
+      page: 'Home',
+      query: '',
+      configuredMaxSweeps: HOME_SWEEP_CAP,
+    };
+    const placementReport = buildAdSweepReport(result, reportMetadata);
+    const slotReport = buildAdSlotReport(result, HOME_SLOT_CATALOG, reportMetadata);
+    await testInfo.attach('bestbuy-home-ad-report-v1.json', {
+      body: JSON.stringify(placementReport, null, 2),
       contentType: 'application/json',
     });
-    await testInfo.attach('bestbuy-home-placements.json', {
-      body: JSON.stringify(allPlacements, null, 2),
+    await testInfo.attach('bestbuy-home-slot-health-v1.json', {
+      body: JSON.stringify(slotReport, null, 2),
       contentType: 'application/json',
     });
 
-    expect(isBestBuyHome(firstTree!)).toBe(true);
+    expect(isBestBuyHome(result.firstTree)).toBe(true);
+    expect(result.sweepsPerformed).toBeGreaterThanOrEqual(HOME_MIN_FULL_PAGE_SWEEPS);
     // A green run must mean evidence was captured: the Best Buy home always
     // carries at least one ad surface. Zero captures across a full-page sweep
     // means our detection went blind (regex/id drift), which is exactly what
     // this test exists to catch.
-    expect(allPlacements.length).toBeGreaterThan(0);
+    expect(result.rawPlacementRecordCount).toBeGreaterThan(0);
+    expect(result.placements.length).toBeGreaterThan(0);
+    expect(result.creativeCount).toBeGreaterThanOrEqual(result.placements.length);
+    expect(placementReport.completion.reason).toBe(result.endReason);
+    expect(slotReport.completion.reason).toBe(result.endReason);
+    expect(slotReport.completion.complete).toBe(true);
+    expect(slotReport.counts.expectedSlots).toBe(HOME_SLOT_CATALOG.length);
+    expect(slotReport.slots.filter((slot) => slot.expected)).toHaveLength(HOME_SLOT_CATALOG.length);
+    // The counts above are true by construction (one entry per catalog
+    // template); these two are the assertions that actually gate: at least
+    // one catalog slot was OBSERVED on screen, and no screenshot capture
+    // failed silently (missing crops degrade every slot to health 'unknown'
+    // without failing anything — exactly the blindness this test exists to
+    // catch).
+    expect(slotReport.slots.filter((slot) => slot.observed).length).toBeGreaterThan(0);
+    expect(result.errors.filter((message) => message.includes('Screenshot capture failed'))).toEqual([]);
   });
 });
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
 
 function isBestBuyHome(tree: ViewNode[]): boolean {
   return flattenTree(tree).some((node) => accessibleText(node).includes('Search Best Buy'));

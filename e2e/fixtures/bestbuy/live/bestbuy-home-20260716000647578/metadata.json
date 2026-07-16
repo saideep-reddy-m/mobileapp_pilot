@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "runId": "bestbuy-home-20260716000647578",
+  "timestamp": "2026-07-16T00:06:47.578Z",
+  "source": "live-complete-canary",
+  "app": {
+    "bundleId": "com.bestbuy.android",
+    "version": "26.6.11"
+  },
+  "page": "Home",
+  "query": "",
+  "configuredMaxSweeps": 45,
+  "capturedViewports": 34,
+  "rawRecordCount": 30,
+  "placementCount": 9,
+  "creativeCount": 13,
+  "adBearingViewportCount": 10,
+  "completion": {
+    "complete": true,
+    "reason": "stable-tree",
+    "lastSuccessfulSweep": 33,
+    "loadingDetected": false
+  },
+  "retryCounts": {
+    "treeRead": 0,
+    "loading": 9
+  },
+  "errors": [],
+  "device": {
+    "id": "Small_Phone",
+    "platform": "android",
+    "osVersion": "17",
+    "model": "sdk_gphone16k_arm64",
+    "driver": "mobilecli"
+  },
+  "durationMs": 132000,
+  "sanitization": {
+    "rawRemovedFields": [
+      "creative_text",
+      "placement_group_id"
+    ],
+    "groupedCreativeRemovedFields": [
+      "key",
+      "text"
+    ]
+  }
+}

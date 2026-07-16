@@ -1,0 +1,604 @@
+[
+  {
+    "moduleId": "home-unknown-80-336",
+    "screen": "Home",
+    "query": "",
+    "placementType": "display_ad",
+    "format": "unknown",
+    "confidence": "confirmed",
+    "disclosurePresent": false,
+    "bounds": {
+      "x": 80,
+      "y": 336,
+      "width": 560,
+      "height": 88
+    },
+    "creatives": [
+      {
+        "bounds": {
+          "x": 80,
+          "y": 336,
+          "width": 560,
+          "height": 88
+        },
+        "sourceIdentifiers": [
+          "Generic-Custom-AdBanner-Component-TestID"
+        ]
+      }
+    ],
+    "sourceRecordCount": 1,
+    "evidence": [
+      "ad-identifier"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "AdActionWrapper-None-TestID",
+      "InteractionStream_ViewPortWatcher_TestID",
+      "Generic-Custom-AdBanner-Component-TestID"
+    ],
+    "firstSweepIndex": 0,
+    "lastSweepIndex": 0,
+    "observations": [
+      {
+        "sweepIndex": 0,
+        "bounds": {
+          "x": 80,
+          "y": 336,
+          "width": 560,
+          "height": 88
+        },
+        "visibleFraction": 1
+      }
+    ]
+  },
+  {
+    "moduleId": "home-generic-custom-adbanner-component-testid-80-372",
+    "screen": "Home",
+    "query": "",
+    "placementType": "sponsored_recommendation",
+    "format": "sponsored_product_module",
+    "confidence": "confirmed",
+    "disclosurePresent": true,
+    "bounds": {
+      "x": 80,
+      "y": 372,
+      "width": 560,
+      "height": 491
+    },
+    "creatives": [
+      {
+        "bounds": {
+          "x": 539,
+          "y": 839,
+          "width": 101,
+          "height": 24
+        },
+        "sourceIdentifiers": [
+          "sponsored-label-TestID"
+        ]
+      }
+    ],
+    "sourceRecordCount": 2,
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label",
+      "sponsored-identifier"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "AdActionWrapper-None-TestID",
+      "InteractionStream_ViewPortWatcher_TestID",
+      "Generic-Custom-AdBanner-Component-TestID",
+      "sponsored-label-TestID"
+    ],
+    "firstSweepIndex": 6,
+    "lastSweepIndex": 6,
+    "observations": [
+      {
+        "sweepIndex": 6,
+        "bounds": {
+          "x": 80,
+          "y": 372,
+          "width": 560,
+          "height": 491
+        },
+        "visibleFraction": 1
+      }
+    ]
+  },
+  {
+    "moduleId": "home-sponsored-product-module-80-975",
+    "screen": "Home",
+    "query": "",
+    "placementType": "sponsored_recommendation",
+    "format": "sponsored_product_module",
+    "confidence": "confirmed",
+    "disclosurePresent": true,
+    "bounds": {
+      "x": 80,
+      "y": 975,
+      "width": 560,
+      "height": 159
+    },
+    "creatives": [
+      {
+        "bounds": {
+          "x": 80,
+          "y": 975,
+          "width": 560,
+          "height": 159
+        },
+        "sourceIdentifiers": [
+          "Generic-Custom-AdBanner-Component-TestID"
+        ]
+      }
+    ],
+    "sourceRecordCount": 1,
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "AdActionWrapper-None-TestID",
+      "InteractionStream_ViewPortWatcher_TestID",
+      "Generic-Custom-AdBanner-Component-TestID"
+    ],
+    "firstSweepIndex": 6,
+    "lastSweepIndex": 6,
+    "observations": [
+      {
+        "sweepIndex": 6,
+        "bounds": {
+          "x": 80,
+          "y": 975,
+          "width": 560,
+          "height": 159
+        },
+        "visibleFraction": 0.9522012578616359
+      }
+    ]
+  },
+  {
+    "moduleId": "home-generic-custom-adbanner-component-testid-80-336",
+    "screen": "Home",
+    "query": "",
+    "placementType": "sponsored_recommendation",
+    "format": "sponsored_product_module",
+    "confidence": "confirmed",
+    "disclosurePresent": true,
+    "bounds": {
+      "x": 80,
+      "y": 336,
+      "width": 560,
+      "height": 52
+    },
+    "creatives": [
+      {
+        "bounds": {
+          "x": 80,
+          "y": 336,
+          "width": 560,
+          "height": 52
+        },
+        "sourceIdentifiers": [
+          "Generic-Custom-AdBanner-Component-TestID"
+        ]
+      },
+      {
+        "bounds": {
+          "x": 539,
+          "y": 365,
+          "width": 101,
+          "height": 23
+        },
+        "sourceIdentifiers": [
+          "sponsored-label-TestID"
+        ]
+      }
+    ],
+    "sourceRecordCount": 2,
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label",
+      "sponsored-identifier"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "AdActionWrapper-None-TestID",
+      "InteractionStream_ViewPortWatcher_TestID",
+      "Generic-Custom-AdBanner-Component-TestID",
+      "sponsored-label-TestID"
+    ],
+    "firstSweepIndex": 7,
+    "lastSweepIndex": 7,
+    "observations": [
+      {
+        "sweepIndex": 7,
+        "bounds": {
+          "x": 80,
+          "y": 336,
+          "width": 560,
+          "height": 52
+        },
+        "visibleFraction": 1
+      }
+    ]
+  },
+  {
+    "moduleId": "home-generic-custom-adbanner-component-testid-0-503",
+    "screen": "Home",
+    "query": "",
+    "placementType": "sponsored_recommendation",
+    "format": "sponsored_product_module",
+    "confidence": "confirmed",
+    "disclosurePresent": true,
+    "bounds": {
+      "x": 0,
+      "y": 503,
+      "width": 720,
+      "height": 631
+    },
+    "creatives": [
+      {
+        "bounds": {
+          "x": 32,
+          "y": 798,
+          "width": 353,
+          "height": 48
+        },
+        "sourceIdentifiers": [
+          "Sponsored-Header-Large-TestID"
+        ]
+      },
+      {
+        "bounds": {
+          "x": 322,
+          "y": 880,
+          "width": 304,
+          "height": 254
+        },
+        "sourceIdentifiers": [
+          "Sponsored-Carousel-Item-Touchable-TestID"
+        ]
+      },
+      {
+        "bounds": {
+          "x": 646,
+          "y": 880,
+          "width": 74,
+          "height": 254
+        },
+        "sourceIdentifiers": [
+          "Sponsored-Carousel-Item-Touchable-TestID"
+        ]
+      }
+    ],
+    "sourceRecordCount": 12,
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label",
+      "sponsored-identifier"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "AdActionWrapper-None-TestID",
+      "InteractionStream_ViewPortWatcher_TestID",
+      "Generic-Custom-AdBanner-Component-TestID",
+      "sponsored-label-TestID",
+      "Sponsored-Layout-Container-TestID",
+      "Sponsored-Header-TestID",
+      "Sponsored-Header-Large-TestID",
+      "Sponsored-Carousel-Item-TestID-0",
+      "Sponsored-Carousel-Item-Touchable-TestID",
+      "product-image-TestID",
+      "sponsored-carousel-item-image-overlay-TestID",
+      "Sponsored-Carousel-Item-TestID-1"
+    ],
+    "firstSweepIndex": 8,
+    "lastSweepIndex": 8,
+    "observations": [
+      {
+        "sweepIndex": 8,
+        "bounds": {
+          "x": 0,
+          "y": 503,
+          "width": 720,
+          "height": 631
+        },
+        "visibleFraction": 0.9879556259904914
+      }
+    ]
+  },
+  {
+    "moduleId": "home-sponsored-grid-header-container-0-686",
+    "screen": "Home",
+    "query": "",
+    "placementType": "sponsored_recommendation",
+    "format": "sponsored_product_module",
+    "confidence": "confirmed",
+    "disclosurePresent": true,
+    "bounds": {
+      "x": 0,
+      "y": 686,
+      "width": 720,
+      "height": 152
+    },
+    "creatives": [
+      {
+        "bounds": {
+          "x": 0,
+          "y": 686,
+          "width": 720,
+          "height": 152
+        },
+        "sourceIdentifiers": [
+          "sponsored-grid-header-container"
+        ]
+      },
+      {
+        "bounds": {
+          "x": 32,
+          "y": 718,
+          "width": 353,
+          "height": 48
+        },
+        "sourceIdentifiers": [
+          "sponsored-grid-header"
+        ]
+      }
+    ],
+    "sourceRecordCount": 3,
+    "evidence": [
+      "sponsored-identifier",
+      "sponsored-label"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "sponsored-grid-header-container",
+      "sponsored-grid-header",
+      "sponsored-grid-sub-header"
+    ],
+    "firstSweepIndex": 28,
+    "lastSweepIndex": 28,
+    "observations": [
+      {
+        "sweepIndex": 28,
+        "bounds": {
+          "x": 0,
+          "y": 686,
+          "width": 720,
+          "height": 152
+        },
+        "visibleFraction": 1
+      }
+    ]
+  },
+  {
+    "moduleId": "home-sponsored-product-module-80-1048",
+    "screen": "Home",
+    "query": "",
+    "placementType": "sponsored_recommendation",
+    "format": "sponsored_product_module",
+    "confidence": "confirmed",
+    "disclosurePresent": true,
+    "bounds": {
+      "x": 80,
+      "y": 1048,
+      "width": 560,
+      "height": 86
+    },
+    "creatives": [
+      {
+        "bounds": {
+          "x": 80,
+          "y": 1048,
+          "width": 560,
+          "height": 86
+        },
+        "sourceIdentifiers": [
+          "Generic-Custom-AdBanner-Component-TestID"
+        ]
+      }
+    ],
+    "sourceRecordCount": 1,
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "AdActionWrapper-None-TestID",
+      "InteractionStream_ViewPortWatcher_TestID",
+      "Generic-Custom-AdBanner-Component-TestID"
+    ],
+    "firstSweepIndex": 29,
+    "lastSweepIndex": 29,
+    "observations": [
+      {
+        "sweepIndex": 29,
+        "bounds": {
+          "x": 80,
+          "y": 1048,
+          "width": 560,
+          "height": 86
+        },
+        "visibleFraction": 0.9116279069767452
+      }
+    ]
+  },
+  {
+    "moduleId": "home-generic-custom-adbanner-component-testid-80-336",
+    "screen": "Home",
+    "query": "",
+    "placementType": "sponsored_recommendation",
+    "format": "sponsored_product_module",
+    "confidence": "confirmed",
+    "disclosurePresent": true,
+    "bounds": {
+      "x": 80,
+      "y": 336,
+      "width": 560,
+      "height": 108
+    },
+    "creatives": [],
+    "sourceRecordCount": 2,
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label",
+      "sponsored-identifier"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "AdActionWrapper-None-TestID",
+      "InteractionStream_ViewPortWatcher_TestID",
+      "Generic-Custom-AdBanner-Component-TestID",
+      "sponsored-label-TestID"
+    ],
+    "firstSweepIndex": 30,
+    "lastSweepIndex": 30,
+    "observations": [
+      {
+        "sweepIndex": 30,
+        "bounds": {
+          "x": 80,
+          "y": 336,
+          "width": 560,
+          "height": 108
+        },
+        "visibleFraction": 1
+      }
+    ]
+  },
+  {
+    "moduleId": "home-generic-custom-adbanner-component-testid-80-903",
+    "screen": "Home",
+    "query": "",
+    "placementType": "sponsored_recommendation",
+    "format": "sponsored_product_module",
+    "confidence": "confirmed",
+    "disclosurePresent": true,
+    "bounds": {
+      "x": 80,
+      "y": 903,
+      "width": 560,
+      "height": 199
+    },
+    "creatives": [
+      {
+        "bounds": {
+          "x": 80,
+          "y": 903,
+          "width": 560,
+          "height": 199
+        },
+        "sourceIdentifiers": [
+          "Generic-Custom-AdBanner-Component-TestID"
+        ]
+      },
+      {
+        "bounds": {
+          "x": 539,
+          "y": 1078,
+          "width": 101,
+          "height": 24
+        },
+        "sourceIdentifiers": [
+          "sponsored-label-TestID"
+        ]
+      }
+    ],
+    "sourceRecordCount": 6,
+    "evidence": [
+      "ad-identifier",
+      "sponsored-label",
+      "sponsored-identifier"
+    ],
+    "structuralIdentifiers": [
+      "com.bestbuy.android:id/action_bar_root",
+      "android:id/content",
+      "com.bestbuy.android:id/rootContainer",
+      "story-boundary",
+      "story-wrapper-view",
+      "story-wrapper-background-view",
+      "AdActionWrapper-None-TestID",
+      "InteractionStream_ViewPortWatcher_TestID",
+      "Generic-Custom-AdBanner-Component-TestID",
+      "sponsored-label-TestID"
+    ],
+    "firstSweepIndex": 31,
+    "lastSweepIndex": 33,
+    "observations": [
+      {
+        "sweepIndex": 31,
+        "bounds": {
+          "x": 80,
+          "y": 903,
+          "width": 560,
+          "height": 199
+        },
+        "visibleFraction": 1
+      },
+      {
+        "sweepIndex": 32,
+        "bounds": {
+          "x": 80,
+          "y": 903,
+          "width": 560,
+          "height": 199
+        },
+        "visibleFraction": 1
+      },
+      {
+        "sweepIndex": 33,
+        "bounds": {
+          "x": 80,
+          "y": 903,
+          "width": 560,
+          "height": 199
+        },
+        "visibleFraction": 1
+      }
+    ]
+  }
+]

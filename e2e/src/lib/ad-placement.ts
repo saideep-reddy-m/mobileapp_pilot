@@ -8,6 +8,26 @@ const AD_LABEL = /\b(ad|advert|advertisement|sponsored|promoted)\b/i;
 // false-positive on e.g. "Header".
 const AD_IDENTIFIER = /(ad[-_]?banner|ad[-_]?placement|ad[-_]?slot|sponsor|advert|promot)/i;
 
+export type AdPlacementType = 'display_ad' | 'sponsored_recommendation' | 'promoted_content';
+export type AdFormat =
+  | 'marquee_320x50'
+  | 'leaderboard_320x100'
+  | 'panel_300x250'
+  | 'sponsored_product_module'
+  | 'unknown';
+
+export type AdEvidenceReason =
+  | 'ad-identifier'
+  | 'sponsored-identifier'
+  | 'sponsored-label'
+  | 'promoted-label';
+
+export interface AdSourceEvidence {
+  identifier: string | null;
+  resourceId: string | null;
+  ancestry: string[];
+}
+
 export function isAdNode(node: ViewNode): boolean {
   const identifiers = [node.identifier, node.resourceId].filter(Boolean).join(' ');
   return AD_IDENTIFIER.test(identifiers) || AD_LABEL.test(accessibleText(node));
@@ -26,31 +46,67 @@ export interface AdPlacementRecord {
   label: string;
   bounds: Bounds;
   creative_text: string;
+  placement_type: AdPlacementType;
+  ad_format: AdFormat;
+  sponsored_disclosure_present: boolean;
+  placement_group_id: string;
   clickable: boolean;
   analytics_expected: ['ad_impression', 'ad_click'];
+  source: AdSourceEvidence;
+  evidence: AdEvidenceReason[];
 }
 
 export function captureAdPlacementsFromTree(
   tree: ViewNode[],
   context: PlacementContext,
 ): AdPlacementRecord[] {
-  const nodes = flattenTree(tree);
-  return nodes
-    .filter(isAdNode)
-    .map((node) => ({
-      screen: context.screen,
-      query: context.query,
-      placement_name: context.placementName,
-      label: primaryText(node),
-      bounds: node.bounds,
-      creative_text: creativeTextNear(nodes, node),
-      clickable: isClickable(node),
-      analytics_expected: ['ad_impression', 'ad_click'],
-    }));
+  const traversedNodes = traverseTree(tree);
+  const nodes = traversedNodes.map(({ node }) => node);
+  return traversedNodes
+    .filter(({ node }) => isAdNode(node))
+    .map(({ node, ancestry }) => {
+      const creativeText = creativeTextNear(nodes, node);
+      return {
+        screen: context.screen,
+        query: context.query,
+        placement_name: context.placementName,
+        label: primaryText(node),
+        bounds: node.bounds,
+        creative_text: creativeText,
+        placement_type: placementType(node, creativeText),
+        ad_format: adFormat(node),
+        sponsored_disclosure_present: hasSponsoredDisclosure(node, creativeText),
+        placement_group_id: placementGroupId(context, creativeText),
+        clickable: isClickable(node),
+        analytics_expected: ['ad_impression', 'ad_click'],
+        source: {
+          identifier: node.identifier ?? null,
+          resourceId: node.resourceId ?? null,
+          ancestry,
+        },
+        evidence: adEvidence(node),
+      };
+    });
 }
 
 export function flattenTree(nodes: ViewNode[]): ViewNode[] {
   return nodes.flatMap((node) => [node, ...flattenTree(node.children)]);
+}
+
+interface TraversedNode {
+  node: ViewNode;
+  ancestry: string[];
+}
+
+function traverseTree(nodes: ViewNode[], ancestry: string[] = []): TraversedNode[] {
+  return nodes.flatMap((node) => {
+    const identity = node.identifier ?? node.resourceId;
+    const childAncestry = identity ? [...ancestry, identity] : ancestry;
+    return [
+      { node, ancestry },
+      ...traverseTree(node.children, childAncestry),
+    ];
+  });
 }
 
 export function accessibleText(node: ViewNode): string {
@@ -69,6 +125,65 @@ function primaryText(node: ViewNode): string {
 
 function isClickable(node: ViewNode): boolean {
   return node.isEnabled && node.bounds.width > 0 && node.bounds.height > 0;
+}
+
+function adEvidence(node: ViewNode): AdEvidenceReason[] {
+  const reasons = new Set<AdEvidenceReason>();
+  const identifiers = [node.identifier, node.resourceId].filter(Boolean).join(' ');
+  const visibleText = [node.label, node.text, node.value].filter(Boolean).join(' ');
+
+  if (/sponsor/i.test(identifiers)) {
+    reasons.add('sponsored-identifier');
+  } else if (AD_IDENTIFIER.test(identifiers)) {
+    reasons.add('ad-identifier');
+  }
+  if (/\bsponsored\b/i.test(visibleText)) reasons.add('sponsored-label');
+  if (/\bpromoted\b/i.test(visibleText)) reasons.add('promoted-label');
+
+  // Generic Ad/Advertisement labels are already accepted by isAdNode. Preserve
+  // a non-empty evidence trail until the grouped model distinguishes label kinds.
+  if (reasons.size === 0 && AD_LABEL.test(visibleText)) reasons.add('ad-identifier');
+  return [...reasons];
+}
+
+function placementType(node: ViewNode, creativeText: string): AdPlacementType {
+  if (isSponsoredRecommendation(node, creativeText)) return 'sponsored_recommendation';
+  if (AD_IDENTIFIER.test([node.identifier, node.resourceId].filter(Boolean).join(' '))) return 'display_ad';
+  return 'promoted_content';
+}
+
+function adFormat(node: ViewNode): AdFormat {
+  const { width, height } = node.bounds;
+  if (isApproxSize(width, height, 320, 50)) return 'marquee_320x50';
+  if (isApproxSize(width, height, 320, 100)) return 'leaderboard_320x100';
+  if (isApproxSize(width, height, 300, 250)) return 'panel_300x250';
+  if (isSponsoredRecommendation(node, accessibleText(node))) return 'sponsored_product_module';
+
+  return 'unknown';
+}
+
+function hasSponsoredDisclosure(node: ViewNode, creativeText: string): boolean {
+  return AD_LABEL.test(accessibleText(node)) || AD_LABEL.test(creativeText) || isSponsoredIdentifier(node);
+}
+
+function isSponsoredRecommendation(node: ViewNode, creativeText: string): boolean {
+  return isSponsoredIdentifier(node) || AD_LABEL.test(creativeText);
+}
+
+function isSponsoredIdentifier(node: ViewNode): boolean {
+  return /sponsor/i.test([node.identifier, node.resourceId].filter(Boolean).join(' '));
+}
+
+function isApproxSize(width: number, height: number, expectedWidth: number, expectedHeight: number): boolean {
+  return Math.abs(width - expectedWidth) <= 24 && Math.abs(height - expectedHeight) <= 24;
+}
+
+function placementGroupId(context: PlacementContext, creativeText: string): string {
+  return `${context.screen.toLowerCase()}:${context.placementName}:${slug(creativeText)}`;
+}
+
+function slug(input: string): string {
+  return input.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 function creativeTextNear(nodes: ViewNode[], labelNode: ViewNode): string {

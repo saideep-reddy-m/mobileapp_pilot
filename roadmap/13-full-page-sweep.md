@@ -1,10 +1,11 @@
 # 13 — Full-Page Sweep (scroll-to-end placement capture on every page)
 
-**Status: BUILD SPEC — ready to implement.** Everything here derives from live runs
-against `com.bestbuy.android` v26.6.11 on the `Small_Phone` emulator (2026-07-14).
-The current home test sweeps a fixed 8 viewports; real pages need 15+ and ads exist
-in the footer, so "sweep until the page actually ends" must be a first-class, reusable
-primitive — not per-test loop code.
+**Status: HOME PIPELINE VERIFIED AND SKILL PROMOTED — PLP next.** Everything
+here derives from live runs against `com.bestbuy.android` v26.6.11 on the
+`Small_Phone` emulator (2026-07-14). The original home test swept a fixed 8
+viewports; real pages need more coverage and ads exist below the fold, so "sweep
+until the page actually ends" is now a first-class, reusable primitive — not
+per-test loop code.
 
 ## 13.1 What exists (start here, don't rebuild)
 
@@ -19,7 +20,23 @@ primitive — not per-test loop code.
   - Banner creatives are WebView-opaque — crops are the evidence for WHAT an ad is.
   - Ad containers rotate between runs (`HeroV2-Banner-Container-TestID` vs
     `Generic-Custom-AdBanner-Component-TestID`).
+  - Anything visibly disclosed as `Sponsored` is an ad unit, including product
+    recommendation grids, carousels, and modules that visually look like normal
+    recommendations.
+  - Capture raw sponsored nodes broadly, then classify/report them with format
+    metadata (`marquee_320x50`, `leaderboard_320x100`, `panel_300x250`,
+    `sponsored_product_module`) so nested children can be audited without confusing
+    raw node count with unique placement count.
   - `dump ui` can return an empty tree mid-transition — treat as retryable.
+  - Home has a fixed bottom-nav node named `Unified-Footer-Activity-Border-TestID`;
+    do not use broad `Unified-Footer` matching as a page-footer sentinel.
+  - 2026-07-14 live retest with `settleMs: 800`: the first `maxSweeps: 12` canary
+    only covered about half of Home. Raise Home's explicit canary cap to
+    `maxSweeps: 24` and require at least 20 sweeps before calling the run useful.
+    Treat `max-sweeps` as a bounded dynamic-feed outcome, not as a helper failure.
+  - Direct `dump ui` latency ranges from roughly 2s to 22s in this environment;
+    keep this visible as a mobilecli-server investigation instead of burying it in
+    larger caps and timeouts forever.
   - **Stale `.js` siblings in `e2e/src` shadow `.ts` changes** — delete any before
     trusting a run (cleanup task pending).
 
@@ -44,6 +61,8 @@ export interface SweepResult {
   sweepsPerformed: number;
   endReason: 'stable-tree' | 'footer-sentinel' | 'max-sweeps';
   viewportsWithAds: number[];        // sweep indices that contained placements
+  firstTree: ViewNode[];             // identity + golden-corpus evidence
+  finalTree: ViewNode[];             // terminal viewport tree evidence
 }
 
 export async function sweepPage(opts: SweepOptions, testInfo: TestInfo): Promise<SweepResult>
@@ -57,10 +76,8 @@ capture evidence → `swipe('up')` → settle. Details below.
 - Swipe distance = `viewportHeight * (1 - overlapFraction)` — 20% overlap so content
   straddling a viewport boundary is never missed. Get viewport from
   `device.screenSize()` once, not hardcoded 600.
-- Swipe start point: horizontal center, vertical center — never near screen edges
-  (Android edge gestures) and never on a tappable row (center of a card can trigger
-  a press on release in some lists; mobilecli swipe is a drag, observed safe on home,
-  but keep start away from the bottom tab bar).
+- Swipe start point: horizontal center, 85% viewport height — below the content
+  center so RN list swipes are reliable, but still above the fixed bottom tab bar.
 - Before the sweep starts: the CALLER gates page readiness (each page object knows its
   own hydration signal). `sweepPage` itself only asserts the tree is non-empty.
 
@@ -68,10 +85,11 @@ capture evidence → `swipe('up')` → settle. Details below.
 
 Three signals, in priority order:
 
-1. **Footer sentinel** (strongest): if any node matches `footerSentinels`
-   (home: `Unified-Footer`-prefixed identifiers; also accept copyright/legal text like
-   "Best Buy" + "©"), finish this viewport's capture, then stop with
-   `endReason: 'footer-sentinel'`.
+1. **Footer sentinel** (strongest): if any node matches `footerSentinels`, finish
+   this viewport's capture, then stop with `endReason: 'footer-sentinel'`. Do not
+   use `Unified-Footer-Activity-Border-TestID` or broad `Unified-Footer` matching
+   for Home; live tree evidence showed that node is nested inside the fixed bottom
+   tab bar and is always on screen.
 2. **Stable tree ×2**: fingerprint unchanged for TWO consecutive sweeps (one is not
    enough — lazy-loading feeds pause while fetching, then grow). Fingerprint MUST
    exclude volatile nodes or it never stabilizes:
@@ -84,12 +102,19 @@ Three signals, in priority order:
    stops early reads as "no ads below", which is exactly the blindness this exists to
    prevent.
 
+Next PLP hardening task: add a scroll-progress end signal. Auto-rotating carousels
+can mutate text/children while scroll position is already stuck, so tree equality can
+confuse "no more scroll" with "content is still changing." Track the bottom-most
+identifiable node before/after the swipe and stop with `endReason: 'no-scroll-progress'`
+when it does not move.
+
 ## 13.5 Evidence & report budget
 
 30 sweeps × ~120KB PNG × N pages explodes the HTML report. Rules:
 
 - Always attach: `"<page>-placements.json"` (all deduped records, each with
-  `sweepIndex`), first-viewport screenshot, and the final (footer) viewport screenshot.
+  `sweepIndex`), `"<page>-first-tree.json"`, `"<page>-final-tree.json"`,
+  first-viewport screenshot, and the final viewport screenshot.
 - Attach full-viewport screenshots ONLY for sweeps where a NEW placement was found
   (`viewportsWithAds`), unless `attachEvery: true` (debug mode).
 - Per-placement crop: when the node has an `identifier`, crop via
@@ -106,10 +131,13 @@ produce distinct `creative_text` → correctly counted as separate placements.
 
 ## 13.7 Rollout order (each step runnable + verifiable live)
 
-1. Extract `sweepPage()` from the home test; home test consumes it with
-   `footerSentinels: ['Unified-Footer']`, `maxSweeps: 30`. Verify live: expect
-   `endReason` to be `footer-sentinel` or `stable-tree` — NOT `max-sweeps`; expect
-   ≥1 placement; expect >9 sweeps performed (the old cap was cutting off real page).
+1. Extract `sweepPage()` from the home test; home test consumes it with a bounded
+   cap (`maxSweeps: 24` in the current emulator canary) and no broad
+   `Unified-Footer` sentinel. Verify live: expect ≥1 placement and >9 sweeps
+   performed (the old cap was cutting off real page). `endReason: 'max-sweeps'`
+   is acceptable for Home because the feed is dynamic in observed runs. DONE on
+   2026-07-14 with `settleMs: 800`: 24-sweep capture passed in 1.3m after a red
+   guard confirmed the old 12-sweep cap failed the new 20-sweep floor.
 2. Unit tests (`page-sweep.test.ts`, no device — synthetic `ViewNode[]` sequences,
    fake screen object): fingerprint excludes systemui/clock; stable×2 stop; footer
    sentinel stop; cap stop with truncation flag; overlap dedupe; same-viewport
@@ -121,11 +149,75 @@ produce distinct `creative_text` → correctly counted as separate placements.
    standard `capturePlacements()` action so every recorded page gets sweeping for free
    (ties into ch. 06 helper and ch. 12 placement dashboard).
 
+Home promotion completed on 2026-07-15. Run
+`bestbuy-home-20260716000647578` captured 34 viewports and ended with
+`stable-tree`, `completion.complete: true`, no loading node, and no infrastructure
+errors. It retained 30 raw placement records, 9 grouped runtime modules, and 13
+creatives. Nine loading retries were required, so Home now uses a page-specific
+30-second loading budget while shared sweep defaults remain unchanged. The sanitized
+live corpus is stored under
+`e2e/fixtures/bestbuy/live/bestbuy-home-20260716000647578/`, and the structural
+selectors were promoted to `skills/bestbuy/pages/home.skill.json`. Analytics
+validation remains pending; PLP is still the next page-sweep consumer.
+
 ## 13.8 Acceptance criteria
 
-- Home run: `endReason !== 'max-sweeps'`, sweeps > 9, ≥1 placement (Klarna-class
-  banner), footer viewport screenshot present in report, `npm run lint` clean.
+- Home run: sweeps ≥ 20, ≥1 placement (Klarna-class banner or equivalent sponsored
+  home surface), first/final tree attachments, first/final/ad viewport screenshots
+  present in report, `npm run lint` clean. `max-sweeps` is acceptable when the
+  configured cap is explicit and captured in the summary JSON.
 - Unit suite green without a device.
 - Report for a 20+ sweep run stays under ~5MB (spot-check `mywright-report/` size).
 - No stale `.js` siblings under `e2e/src` after the build (`find e2e/src -name '*.js'`
   → empty).
+
+## 13.9 Slot-identity redesign (BUILD SPEC — from the 2026-07-16 code review)
+
+A 24-commit review (13 confirmed findings) showed the slot pipeline's remaining
+defects share one root cause: **slot identity is derived from per-sweep geometry,
+which is unstable by nature** (device-pixel bounds vs design-point sizes, viewport
+clipping, one-sweep observation gaps, rotating duplicate nodes). Fix the identity
+model once instead of patching each symptom:
+
+1. **Normalize geometry before classification.** Convert runtime bounds to
+   density-independent points using `ScreenSize.scale` (fetch alongside width/height)
+   before comparing to design sizes. Verified: the 320x50 marquee renders at 560x88
+   raw — every display ad currently classifies as `unknown` and falls to the
+   aspect-ratio fallback.
+2. **Never classify clipped fragments.** Android reports bounds pre-clipped to the
+   viewport (corpus-verified: all records inside 720x1280, so `visibleFraction` is
+   always ~1 and the `clipped` health status is dead code). An observation whose
+   bounds touch the viewport top/bottom edge is a *fragment*: match it to an
+   existing slot by structural identifier + horizontal band, never by template, and
+   drop the `clipped` health branch in favor of edge-touch detection.
+3. **Slot identity = structural identifier + page position band, not template.**
+   The template-equality continuity rule (`ad-slot-tracker.ts`) is what mints
+   phantom slots when the ratio fallback flips template between sweeps
+   (corpus: same AdBanner → panel/marquee/leaderboard in sweeps 6-8). Template
+   becomes a *property* of the slot (chosen from its best unclipped observation),
+   not its identity.
+4. **Tolerate observation gaps.** Continuity currently requires strictly
+   consecutive sweeps; allow a configurable gap (≥2 sweeps) so a one-dump dropout
+   doesn't mint a new `encounterOrdinal` and misbind catalog `referenceInstance`.
+5. **Dedupe same-sweep observations** (identical/nested bounds, same identifier —
+   rotating creatives expose outgoing+incoming nodes) before tracking, so phantom
+   'overlapped' health verdicts disappear.
+6. **Placement dedupe must survive gaps too**: `mergeSweptPlacements`'s
+   adjacent-sweep-only rule re-mints modules after a flicker; restore run-global
+   matching (identifier + banded position), and give text-less webview banners an
+   identity that doesn't depend on `creativeTextNear` output (which shifts with
+   the viewport).
+7. **One geometry/util module.** `horizontalOverlap` x3, `area` x3, `unique` x3,
+   `slug` x3, best-observation x4 (tie-breaks already differ), loading regex x2
+   (now shared) — consolidate in one `e2e/src/lib/sweep-geometry.ts` before PLP
+   multiplies consumers.
+
+Also from the review, smaller items: `adFormat`'s design sizes duplicate the slot
+catalog's `expectedSize` (single owner: the catalog); the slot catalog duplicates
+testIDs owned by `home.skill.json` (derive templates from skill metadata);
+`validateSkill` skips the `actions` block; e2e imports `@mywright/core` without
+declaring it; `attachEvery`/`overlapFraction` options are dead; generated page
+objects lack a do-not-edit header. Interim fixes landed 2026-07-16: evidence-gating
+assertions (observed slots > 0, no silent screenshot failures), transient
+tree-outage tolerance (one skipped, two consecutive abort), shared loading
+heuristic between sweep and reports.
