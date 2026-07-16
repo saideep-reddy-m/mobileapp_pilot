@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "runId": "bestbuy-home-20260715235908229",
+  "timestamp": "2026-07-15T23:59:08.229Z",
+  "source": "live-incomplete-canary",
+  "app": {
+    "bundleId": "com.bestbuy.android",
+    "version": "26.6.11"
+  },
+  "device": {
+    "id": "Small_Phone",
+    "platform": "android",
+    "osVersion": "17",
+    "model": "sdk_gphone16k_arm64",
+    "driver": "mobilecli"
+  },
+  "page": "Home",
+  "configuredMaxSweeps": 45,
+  "capturedViewports": 22,
+  "durationMs": 90459,
+  "rawRecordCount": 15,
+  "placementCount": 4,
+  "creativeCount": 9,
+  "adBearingViewportCount": 5,
+  "completion": {
+    "complete": false,
+    "reason": "loading-timeout",
+    "lastSuccessfulSweep": 21,
+    "loadingDetected": true
+  },
+  "retryCounts": {
+    "treeRead": 0,
+    "loading": 4
+  },
+  "errors": [
+    "Loading UI did not resolve after 5 attempts"
+  ],
+  "placements": [
+    {
+      "firstSweepIndex": 0,
+      "lastSweepIndex": 0,
+      "placementType": "display_ad",
+      "designFormat": "unknown",
+      "bestRuntimeBounds": { "x": 80, "y": 336, "width": 560, "height": 88 },
+      "sourceRecordCount": 1,
+      "creativeCount": 0
+    },
+    {
+      "firstSweepIndex": 6,
+      "lastSweepIndex": 6,
+      "placementType": "sponsored_recommendation",
+      "designFormat": "sponsored_product_module",
+      "bestRuntimeBounds": { "x": 80, "y": 604, "width": 560, "height": 491 },
+      "sourceRecordCount": 2,
+      "creativeCount": 2
+    },
+    {
+      "firstSweepIndex": 7,
+      "lastSweepIndex": 7,
+      "placementType": "sponsored_recommendation",
+      "designFormat": "sponsored_product_module",
+      "bestRuntimeBounds": { "x": 80, "y": 336, "width": 560, "height": 300 },
+      "sourceRecordCount": 2,
+      "creativeCount": 2
+    },
+    {
+      "firstSweepIndex": 8,
+      "lastSweepIndex": 9,
+      "placementType": "sponsored_recommendation",
+      "designFormat": "sponsored_product_module",
+      "bestRuntimeBounds": { "x": 0, "y": 336, "width": 720, "height": 373 },
+      "sourceRecordCount": 10,
+      "creativeCount": 5
+    }
+  ]
+}

@@ -40,3 +40,38 @@ The design sizes are placement-template names taken from the supplied design ref
 No Best Buy page skill was created or updated by this run. The reusable page-sweep helper and ad-placement classifier were updated, but those are test/runtime libraries rather than a learned `skills/bestbuy/pages/home.skill.json` artifact.
 
 The evidence is suitable input for a future Home skill: stable page anchors, structural ad selectors, placement categories, and loading-state exclusions. Promotion should wait until nested ad records are grouped and a post-fix long sweep completes successfully.
+
+## Post-fix canary - 2026-07-15
+
+- Run ID: `bestbuy-home-20260715235908229`
+- App: `com.bestbuy.android` version `26.6.11`
+- Emulator: `Small_Phone`, Android 17, `sdk_gphone16k_arm64`
+- Configured cap: 45 viewports
+- Captured viewports: 22 (sweep indexes 0 through 21)
+- Duration: 90.5 seconds
+- End reason: `loading-timeout`
+- Completion gate: **failed** (`completion.complete: false`)
+- Raw placement records: 15
+- Grouped placements: 4
+- Distinct creatives: 9
+- Ad-bearing viewports: 5
+- Loading retries: 4 after the initial loading tree (5 attempts total)
+- Tree-read retries: 0
+- Error: `Loading UI did not resolve after 5 attempts`
+
+Observed grouped modules in this incomplete run:
+
+| First-last sweep | Classification | Design format | Best runtime bounds | Source records | Creatives |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Display ad | Unknown | 560x88 | 1 | 0 |
+| 6 | Sponsored recommendation | Sponsored product module | 560x491 | 2 | 2 |
+| 7 | Sponsored recommendation | Sponsored product module | 560x300 | 2 | 2 |
+| 8-9 | Sponsored recommendation | Sponsored product module | 720x373 | 10 | 5 |
+
+This run reached the post-fix sweep and preserved raw and grouped attachments, but it did not reach a valid page-end signal. It therefore does not replace the earlier design-reference mapping and cannot prove that all Home placements were captured. The compact canonical result is retained at `memory/bestbuy-home-runs/bestbuy-home-20260715235908229.json`; it is intentionally not copied into the verified live fixture corpus.
+
+An earlier attempt used the ADB serial `emulator-5554` as `MOBILEWRIGHT_DEVICE_ID`. Mobilecli identifies the same emulator as `Small_Phone`; the mismatch caused the test to wait in `beforeEach` for 10 minutes while Best Buy remained backgrounded. Direct mobilecli launch, foreground, and UI-dump probes with `Small_Phone` succeeded, and the corrected canary entered the sweep immediately. Future local runs must use the mobilecli device ID, not the ADB serial.
+
+## Current promotion status
+
+The synthetic five-placement topology corpus passes, and the live run proves that raw-record retention and grouped reporting work on the app. The Home page skill remains blocked because the latest canonical report has `completion.complete: false`. The canary now asserts that field is true so an incomplete loading-timeout run cannot be reported as green again.

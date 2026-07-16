@@ -4,6 +4,7 @@ import {
   accessibleText,
   captureAdPlacementsFromTree,
   flattenTree,
+  type AdPlacementRecord,
 } from './ad-placement.js';
 import {
   groupViewportPlacements,
@@ -52,8 +53,13 @@ export type SweptPlacementModule = AdPlacementModule & {
   observations: SweptPlacementObservation[]
 };
 
+export type SweptRawPlacementRecord = AdPlacementRecord & {
+  sweepIndex: number
+};
+
 export interface SweepResult {
   placements: SweptPlacementModule[]
+  rawPlacementRecords: SweptRawPlacementRecord[]
   rawPlacementRecordCount: number
   creativeCount: number
   sweepsPerformed: number
@@ -95,6 +101,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   };
 
   const placements: SweptPlacementModule[] = [];
+  const rawPlacementRecords: SweptRawPlacementRecord[] = [];
   const viewportsWithAds: number[] = [];
   let rawPlacementRecordCount = 0;
   let previousFingerprint = '';
@@ -172,6 +179,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
       placementName: `${slug(options.pageName)}_sweep_${sweepIndex}`,
     });
     rawPlacementRecordCount += rawRecords.length;
+    rawPlacementRecords.push(...rawRecords.map((record) => ({ ...record, sweepIndex })));
     const found = groupViewportPlacements(rawRecords);
     const changedPlacements = mergeSweptPlacements(placements, found, sweepIndex, size);
     if (found.length > 0) {
@@ -217,6 +225,10 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   }
 
   await attachTree(testInfo, options.pageName, 'final', finalTree);
+  await testInfo.attach(`${slug(options.pageName)}-raw-placement-records.json`, {
+    body: JSON.stringify(rawPlacementRecords, null, 2),
+    contentType: 'application/json',
+  });
   await testInfo.attach(`${slug(options.pageName)}-placements.json`, {
     body: JSON.stringify(placements, null, 2),
     contentType: 'application/json',
@@ -224,6 +236,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
 
   return {
     placements,
+    rawPlacementRecords,
     rawPlacementRecordCount,
     creativeCount: placements.reduce((count, placement) => count + placement.creatives.length, 0),
     sweepsPerformed,

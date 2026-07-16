@@ -139,6 +139,14 @@ function extractCreatives(records: AdPlacementRecord[]): AdCreative[] {
 }
 
 function preferredFormat(records: AdPlacementRecord[]): AdFormat {
+  const measuredDisplayFormat = records.find((record) =>
+    record.evidence.includes('ad-identifier') && (
+      record.ad_format === 'marquee_320x50' ||
+      record.ad_format === 'leaderboard_320x100' ||
+      record.ad_format === 'panel_300x250'
+    ));
+  if (measuredDisplayFormat) return measuredDisplayFormat.ad_format;
+
   if (records.some((record) => record.ad_format === 'sponsored_product_module')) {
     return 'sponsored_product_module';
   }

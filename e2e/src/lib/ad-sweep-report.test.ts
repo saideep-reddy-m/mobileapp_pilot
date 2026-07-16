@@ -41,6 +41,7 @@ function placement(index: number, creativeCount = 1): SweptPlacementModule {
 function sweepResult(endReason: SweepEndReason, finalTree: SweepResult['finalTree'] = []): SweepResult {
   return {
     placements: [placement(0), placement(1), placement(2), placement(3), placement(4, 2)],
+    rawPlacementRecords: [],
     rawPlacementRecordCount: 24,
     creativeCount: 6,
     sweepsPerformed: 41,

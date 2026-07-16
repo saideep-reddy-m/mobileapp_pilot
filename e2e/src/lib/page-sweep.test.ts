@@ -103,10 +103,13 @@ test('sweepPage captures through a footer sentinel and uses viewport-sized overl
     'home-sweep2-screenshot',
     'home-checkpoint-sweep2.json',
     'home-final-tree.json',
+    'home-raw-placement-records.json',
     'home-placements.json',
   ]);
   expect(JSON.parse(String(testInfo.attachments[0]?.body))).toEqual(result.firstTree);
   expect(JSON.parse(String(testInfo.attachments[6]?.body))).toEqual(result.finalTree);
+  expect(result.rawPlacementRecords).toHaveLength(1);
+  expect(result.rawPlacementRecords[0]?.sweepIndex).toBe(1);
 });
 
 test('sweepPage waits for two stable fingerprints and ignores system UI clock churn', async () => {

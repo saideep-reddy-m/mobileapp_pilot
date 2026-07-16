@@ -18,6 +18,9 @@ const HOME_CART_BUTTON = 'cartButton-UnifiedHeader-TestID';
 const HOME_STORY_BLOCK = 'story-boundary';
 const HOME_SWEEP_CAP = 45;
 const HOME_MIN_FULL_PAGE_SWEEPS = 20;
+const HOME_LOADING_ATTEMPTS = 5;
+const HOME_TREE_READ_ATTEMPTS = 3;
+const HOME_TREE_RETRY_DELAY_MS = 800;
 const TAB_BAR_ITEMS = [
   'bottomTabItem-Home',
   'bottomTabItem-Products',
@@ -72,6 +75,9 @@ test.describe('Best Buy Android home', () => {
       pageName: 'Home',
       maxSweeps: HOME_SWEEP_CAP,
       settleMs: 800,
+      loadingRetries: HOME_LOADING_ATTEMPTS,
+      treeReadRetries: HOME_TREE_READ_ATTEMPTS,
+      treeRetryDelayMs: HOME_TREE_RETRY_DELAY_MS,
     }, testInfo);
 
     const timestamp = new Date().toISOString();
@@ -95,7 +101,11 @@ test.describe('Best Buy Android home', () => {
     // carries at least one ad surface. Zero captures across a full-page sweep
     // means our detection went blind (regex/id drift), which is exactly what
     // this test exists to catch.
+    expect(result.rawPlacementRecordCount).toBeGreaterThan(0);
     expect(result.placements.length).toBeGreaterThan(0);
+    expect(result.creativeCount).toBeGreaterThanOrEqual(result.placements.length);
+    expect(report.completion.reason).toBe(result.endReason);
+    expect(report.completion.complete).toBe(true);
   });
 });
 
