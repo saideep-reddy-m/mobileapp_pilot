@@ -129,6 +129,36 @@ test('reports design, runtime, disclosure, analytics, and evidence for every exp
     ['passed', 'failed', 'not-observable'].includes(status))).toBe(true);
 });
 
+test('reports the best full observation instead of a larger edge fragment', () => {
+  const panel = trackedSlot(1);
+  panel.observations = [
+    {
+      ...panel.observations[0]!,
+      sweepIndex: 3,
+      bounds: { x: 0, y: 0, width: 360, height: 300 },
+      visibleFraction: 1,
+      fragment: true,
+      evidence: ['fragment.png'],
+    },
+    {
+      ...panel.observations[0]!,
+      sweepIndex: 4,
+      bounds: { x: 20, y: 200, width: 300, height: 250 },
+      visibleFraction: 0.8,
+      fragment: false,
+      evidence: ['full.png'],
+    },
+  ];
+
+  const report = buildAdSlotReport(sweepResult('no-scroll-progress', [panel]), HOME_SLOT_CATALOG, metadata);
+  const reportedPanel = report.slots.find((slot) => slot.slotId === 'home:panel:1');
+
+  expect(reportedPanel?.runtime).toMatchObject({
+    bestBounds: { x: 20, y: 200, width: 300, height: 250 },
+    maximumVisibleFraction: 0.8,
+  });
+});
+
 test('certifies a missing expected slot only after a complete sweep', () => {
   const result = sweepResult('no-scroll-progress', HOME_SLOT_CATALOG.slice(0, 4).map((_, index) => trackedSlot(index)));
   const report = buildAdSlotReport(result, HOME_SLOT_CATALOG, metadata);

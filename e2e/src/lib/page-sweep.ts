@@ -16,10 +16,14 @@ import type { AdSlotObservation, AdSlotTemplate, TrackedAdSlot } from './ad-slot
 import { evaluateAdSlotHealth } from './ad-slot-health.js';
 import { trackAdSlots } from './ad-slot-tracker.js';
 import {
+  area,
+  bestObservation,
   horizontalBand,
   horizontalOverlap,
   normalizeBounds,
+  slug,
   touchesVerticalEdge,
+  unique,
 } from './sweep-geometry.js';
 
 export interface SweepScreen {
@@ -328,21 +332,19 @@ async function evaluateTrackedSlots(
       candidate.template === slot.template);
     if (!template) continue;
 
-    const bestObservation = [...slot.observations].sort((left, right) =>
-      right.visibleFraction - left.visibleFraction ||
-      boundsArea(right.bounds) - boundsArea(left.bounds))[0];
+    const best = bestObservation(slot.observations);
     let pixelHealth: ImageHealth | undefined;
 
-    if (bestObservation) {
-      const screenshot = screenshots.get(bestObservation.sweepIndex);
+    if (best) {
+      const screenshot = screenshots.get(best.sweepIndex);
       if (screenshot) {
         try {
-          const crop = await cropImageRegion(screenshot, bestObservation.bounds, size);
+          const crop = await cropImageRegion(screenshot, best.bounds, size);
           if (crop) {
             pixelHealth = await analyzeImageHealth(crop);
-            const evidenceName = `${slug(pageName)}-slot-${slug(slot.slotId)}-sweep${bestObservation.sweepIndex}-crop.png`;
+            const evidenceName = `${slug(pageName)}-slot-${slug(slot.slotId)}-sweep${best.sweepIndex}-crop.png`;
             await testInfo.attach(evidenceName, { body: crop, contentType: 'image/png' });
-            bestObservation.evidence = unique([...bestObservation.evidence, evidenceName]);
+            best.evidence = unique([...best.evidence, evidenceName]);
           }
         } catch (error) {
           errors.push(`Slot crop analysis failed for ${slot.slotId}: ${errorMessage(error)}`);
@@ -358,10 +360,6 @@ async function evaluateTrackedSlots(
     slot.health = evaluation.status;
     slot.healthReasons = evaluation.reasons;
   }
-}
-
-function boundsArea(bounds: Bounds): number {
-  return Math.max(0, bounds.width) * Math.max(0, bounds.height);
 }
 
 function toSlotObservations(
@@ -635,7 +633,7 @@ function placementObservation(
   const visibleBottom = Math.min(placement.bounds.y + placement.bounds.height, contentBottom);
   const visibleWidth = Math.max(0, visibleRight - visibleLeft);
   const visibleHeight = Math.max(0, visibleBottom - visibleTop);
-  const placementArea = Math.max(1, placement.bounds.width * placement.bounds.height);
+  const placementArea = Math.max(1, area(placement.bounds));
   return {
     sweepIndex,
     bounds: placement.bounds,
@@ -672,10 +670,6 @@ function isAdStructuralIdentifier(identifier: string): boolean {
 
 function normalize(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-function unique<T>(values: T[]): T[] {
-  return [...new Set(values)];
 }
 
 function treeFingerprint(tree: ViewNode[]): string {
@@ -770,9 +764,6 @@ async function attachScreenshot(
   });
 }
 
-function slug(input: string): string {
-  return input.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
 
 function sleep(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();

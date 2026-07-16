@@ -76,15 +76,42 @@ test('marks a solid slot crop as blank', () => {
   expect(result.reasons).toContain('slot crop has insufficient pixel variation');
 });
 
-test('uses the most visible observation and flags viewport clipping', () => {
-  const clipped = observation({ bounds: { x: 20, y: 700, width: 300, height: 250 }, visibleFraction: 0.4 });
-  const result = evaluateAdSlotHealth(slot({ observations: [clipped] }), template, {
+test('reports a slot with only edge fragments as partially visible', () => {
+  const fragment = observation({
+    bounds: { x: 20, y: 700, width: 300, height: 100 },
+    visibleFraction: 1,
+    fragment: true,
+  });
+  const result = evaluateAdSlotHealth(slot({ observations: [fragment] }), template, {
     viewport,
     pixelHealth: { blank: false, maxChannelStdDev: 42, alphaCoverage: 1 },
   });
 
-  expect(result.status).toBe('clipped');
-  expect(result.reasons).toContain('slot bounds extend outside the viewport');
+  expect(result.status).toBe('partially-visible');
+  expect(result.reasons).toContain('only viewport-edge fragments were observed');
+});
+
+test('prefers a full observation over a larger edge fragment', () => {
+  const fragment = observation({
+    sweepIndex: 1,
+    bounds: { x: 0, y: 0, width: 360, height: 300 },
+    visibleFraction: 1,
+    fragment: true,
+  });
+  const full = observation({
+    sweepIndex: 2,
+    bounds: { x: 20, y: 100, width: 300, height: 250 },
+    visibleFraction: 0.8,
+  });
+  const result = evaluateAdSlotHealth(slot({ observations: [fragment, full] }), template, {
+    viewport,
+    pixelHealth: { blank: false, maxChannelStdDev: 42, alphaCoverage: 1 },
+  });
+
+  expect(result).toMatchObject({
+    status: 'rendered',
+    bestBounds: full.bounds,
+  });
 });
 
 test('flags material overlap with another slot in the same sweep', () => {
