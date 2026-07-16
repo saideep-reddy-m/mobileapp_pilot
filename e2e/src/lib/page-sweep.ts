@@ -115,6 +115,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   let rawPlacementRecordCount = 0;
   let previousFingerprint = '';
   let stableFingerprintCount = 0;
+  let consecutiveUnavailableSweeps = 0;
   let previousAnchorPositions = new Map<string, number[]>();
   let noScrollProgressCount = 0;
   let sweepsPerformed = 0;
@@ -140,6 +141,13 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     errors.push(...readResult.errors);
     retryCounts.treeRead += readResult.retryCounts.treeRead;
     retryCounts.loading += readResult.retryCounts.loading;
+    if (readResult.status === 'tree-unavailable' && consecutiveUnavailableSweeps === 0 && sweepIndex < maxSweeps - 1) {
+      // One transient accessibility outage should not abandon the rest of
+      // the page: skip this viewport and keep scrolling. A second
+      // consecutive outage means the device is genuinely wedged.
+      consecutiveUnavailableSweeps += 1;
+      continue;
+    }
     if (readResult.status !== 'ok') {
       endReason = readResult.status;
       if (readResult.status === 'loading-timeout') finalTree = readResult.tree;
@@ -153,6 +161,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     }
 
     const tree = readResult.tree;
+    consecutiveUnavailableSweeps = 0;
     if (sweepsPerformed === 0) {
       firstTree = tree;
       await attachTree(testInfo, options.pageName, 'first', firstTree);
@@ -161,18 +170,15 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     sweepsPerformed += 1;
     lastSuccessfulSweep = sweepIndex;
 
-    const loading = flattenTree(tree).some(isLoadingNode);
+    // readUsableTree only returns trees with no loading nodes, so the
+    // fingerprint can be compared directly.
     const fingerprint = treeFingerprint(tree);
-    if (loading) {
-      stableFingerprintCount = 0;
-      previousFingerprint = '';
-    } else if (fingerprint === previousFingerprint) {
+    if (fingerprint === previousFingerprint) {
       stableFingerprintCount += 1;
-      previousFingerprint = fingerprint;
     } else {
       stableFingerprintCount = 0;
-      previousFingerprint = fingerprint;
     }
+    previousFingerprint = fingerprint;
 
     const anchorPositions = contentAnchorPositions(tree, size);
     if (hasNoScrollProgress(previousAnchorPositions, anchorPositions)) {
@@ -645,8 +651,6 @@ function treeFingerprint(tree: ViewNode[]): string {
 }
 
 function contentAnchorPositions(tree: ViewNode[], size: ScreenSize): Map<string, number[]> {
-  if (flattenTree(tree).some(isLoadingNode)) return new Map();
-
   const minY = size.height * CONTENT_TOP_FRACTION;
   const maxY = size.height * CONTENT_BOTTOM_FRACTION;
   const positions = new Map<string, number[]>();
@@ -688,7 +692,9 @@ function hasNoScrollProgress(previous: Map<string, number[]>, current: Map<strin
   return comparableAnchors > 0;
 }
 
-function isLoadingNode(node: ViewNode): boolean {
+// Exported so report builders share this exact heuristic instead of
+// drifting on a private copy (completion claims must match sweep behavior).
+export function isLoadingNode(node: ViewNode): boolean {
   return /skeleton|loading|spinner/i.test([node.identifier, node.resourceId].filter(Boolean).join(' '));
 }
 

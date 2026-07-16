@@ -1,9 +1,11 @@
 import type { Bounds, ViewNode } from '@mywright/protocol';
-import type {
-  SweepEndReason,
-  SweepResult,
-  SweptPlacementModule,
+import {
+  isLoadingNode,
+  type SweepEndReason,
+  type SweepResult,
+  type SweptPlacementModule,
 } from './page-sweep.js';
+import { flattenTree } from './ad-placement.js';
 
 export interface AdSweepReportMetadata {
   runId: string;
@@ -143,7 +145,5 @@ function isComplete(reason: SweepEndReason, loadingDetected: boolean): boolean {
 }
 
 function containsLoadingNode(tree: ViewNode[]): boolean {
-  return tree.some((node) =>
-    /skeleton|loading|spinner/i.test([node.identifier, node.resourceId].filter(Boolean).join(' ')) ||
-    containsLoadingNode(node.children));
+  return flattenTree(tree).some(isLoadingNode);
 }

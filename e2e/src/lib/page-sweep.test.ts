@@ -470,7 +470,10 @@ test('sweepPage retries empty and loading trees until content is usable', async 
   expect(result.sweepsPerformed).toBe(1);
 });
 
-test('sweepPage returns tree-unavailable after bounded read failures', async () => {
+test('sweepPage returns tree-unavailable only after two consecutive read outages', async () => {
+  // The fake repeats its last entry, so every window of reads fails: the
+  // first outage is skipped (one transient a11y hiccup must not abandon the
+  // rest of the page), the second consecutive one ends the sweep.
   const screen = new FakeScreen([
     new Error('dump failed 1'),
     new Error('dump failed 2'),
@@ -489,8 +492,30 @@ test('sweepPage returns tree-unavailable after bounded read failures', async () 
   expect(result.endReason).toBe('tree-unavailable');
   expect(result.sweepsPerformed).toBe(0);
   expect(result.lastSuccessfulSweep).toBe(-1);
-  expect(result.retryCounts.treeRead).toBe(2);
-  expect(testInfo.attachments.map((attachment) => attachment.name)).toContain('home-checkpoint-sweep0.json');
+  expect(result.retryCounts.treeRead).toBe(4);
+  expect(testInfo.attachments.map((attachment) => attachment.name)).toContain('home-checkpoint-sweep1.json');
+});
+
+test('sweepPage survives one transient read outage and keeps sweeping', async () => {
+  const screen = new FakeScreen([
+    new Error('dump failed 1'),
+    new Error('dump failed 2'),
+    new Error('dump failed 3'),
+    [footerNode()],
+  ]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    treeReadRetries: 3,
+    treeRetryDelayMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.endReason).toBe('footer-sentinel');
+  expect(result.sweepsPerformed).toBe(1);
+  expect(result.lastSuccessfulSweep).toBe(1);
 });
 
 test('sweepPage returns loading-timeout when loading never resolves', async () => {

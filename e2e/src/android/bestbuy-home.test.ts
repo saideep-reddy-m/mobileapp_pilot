@@ -121,6 +121,14 @@ test.describe('Best Buy Android home', () => {
     expect(slotReport.completion.complete).toBe(true);
     expect(slotReport.counts.expectedSlots).toBe(HOME_SLOT_CATALOG.length);
     expect(slotReport.slots.filter((slot) => slot.expected)).toHaveLength(HOME_SLOT_CATALOG.length);
+    // The counts above are true by construction (one entry per catalog
+    // template); these two are the assertions that actually gate: at least
+    // one catalog slot was OBSERVED on screen, and no screenshot capture
+    // failed silently (missing crops degrade every slot to health 'unknown'
+    // without failing anything — exactly the blindness this test exists to
+    // catch).
+    expect(slotReport.slots.filter((slot) => slot.observed).length).toBeGreaterThan(0);
+    expect(result.errors.filter((message) => message.includes('Screenshot capture failed'))).toEqual([]);
   });
 });
 
