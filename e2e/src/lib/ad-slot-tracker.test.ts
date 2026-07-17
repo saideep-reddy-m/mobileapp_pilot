@@ -65,6 +65,31 @@ test('keeps two same-template slots in one viewport separate', () => {
   expect(slots.map((slot) => slot.slotId)).toEqual([runtimeSlotId(1), runtimeSlotId(2)]);
 });
 
+test('matches an ambiguous repeated selector by expected swipe displacement', () => {
+  const slots = trackAdSlots([
+    observation({ bounds: { x: 80, y: 375, width: 560, height: 491 } }),
+    observation({
+      logicalName: 'unclassified',
+      template: 'unknown',
+      classification: 'unclassified',
+      fragment: true,
+      bounds: { x: 80, y: 978, width: 560, height: 156 },
+    }),
+    observation({
+      logicalName: 'unclassified',
+      template: 'unknown',
+      classification: 'unclassified',
+      fragment: true,
+      sweepIndex: 1,
+      bounds: { x: 80, y: 336, width: 560, height: 472 },
+    }),
+  ], 640);
+
+  expect(slots).toHaveLength(2);
+  expect(slots[0]?.observations).toHaveLength(1);
+  expect(slots[1]?.observations).toHaveLength(2);
+});
+
 test('starts a new slot when a selector returns beyond the tolerated feed gap', () => {
   const slots = trackAdSlots([
     observation(),

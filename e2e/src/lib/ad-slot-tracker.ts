@@ -8,7 +8,10 @@ const DOWNWARD_TOLERANCE_PX = 32;
 const MAX_SWEEP_DISTANCE = 2;
 const DUPLICATE_OVERLAP = 0.9;
 
-export function trackAdSlots(input: AdSlotObservation[]): TrackedAdSlot[] {
+export function trackAdSlots(
+  input: AdSlotObservation[],
+  expectedSweepDisplacement?: number,
+): TrackedAdSlot[] {
   const observations = deduplicateObservations(input);
   const slots: TrackedAdSlot[] = [];
   const ordinals = new Map<string, number>();
@@ -21,7 +24,7 @@ export function trackAdSlots(input: AdSlotObservation[]): TrackedAdSlot[] {
       usedSlotIds = new Set<string>();
     }
 
-    const slot = matchingSlot(slots, observation, usedSlotIds);
+    const slot = matchingSlot(slots, observation, usedSlotIds, expectedSweepDisplacement);
     if (slot) {
       slot.observations.push(observation);
       slot.lastSweepIndex = observation.sweepIndex;
@@ -62,6 +65,7 @@ function matchingSlot(
   slots: TrackedAdSlot[],
   observation: AdSlotObservation,
   usedSlotIds: Set<string>,
+  expectedSweepDisplacement?: number,
 ): TrackedAdSlot | undefined {
   return slots
     .filter((slot) =>
@@ -84,7 +88,17 @@ function matchingSlot(
     .sort((left, right) =>
       continuityRank(left.displacement) - continuityRank(right.displacement) ||
       left.sweepDistance - right.sweepDistance ||
+      expectedDisplacementDelta(left, expectedSweepDisplacement) -
+        expectedDisplacementDelta(right, expectedSweepDisplacement) ||
       Math.abs(left.displacement) - Math.abs(right.displacement))[0]?.slot;
+}
+
+function expectedDisplacementDelta(
+  candidate: { displacement: number; sweepDistance: number },
+  expectedSweepDisplacement?: number,
+): number {
+  if (expectedSweepDisplacement === undefined) return 0;
+  return Math.abs(candidate.displacement - expectedSweepDisplacement * candidate.sweepDistance);
 }
 
 function hasStationaryTemplateConflict(

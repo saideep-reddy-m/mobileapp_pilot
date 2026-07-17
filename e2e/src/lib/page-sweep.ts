@@ -307,7 +307,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     body: JSON.stringify(placements, null, 2),
     contentType: 'application/json',
   });
-  const slots = trackAdSlots(slotObservations);
+  const slots = trackAdSlots(slotObservations, swipeOptions.distance);
   if (options.slotCatalog) {
     await evaluateTrackedSlots(
       slots,
