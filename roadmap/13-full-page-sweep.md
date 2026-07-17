@@ -1,12 +1,16 @@
 # 13 — Full-Page Sweep (scroll-to-end placement capture on every page)
 
-> **Build status (2026-07-16):** ✅ Built and live-verified for Home — `sweepPage`,
-> slot pipeline, evidence-gated canary (35 sweeps, stable-tree end), and corpus.
+> **Build status (2026-07-17):** ✅ Built and live-verified for Home — `sweepPage`,
+> slot pipeline, evidence-gated canary (54 viewports, stable-tree end), and paired
+> calibration evidence. The helper now sizes swipes from the scrollable content
+> band, supports offline full-capture replay, and excludes fixed tabs from scroll
+> progress. Candidate run counts are 8 modules / 15 creatives / 8 slots.
 > ✅ §13.9's identity/geometry redesign is implemented and unit/corpus-green:
 > density-normalized classification, fragment handling, structural slot identity,
 > gap-tolerant one-to-one matching, shared geometry, and catalog-owned display
-> sizes. ⚠️ Counts are not decision-grade until ch. 14 step 2 calibrates replay
-> against a human-counted Home run. Do not build PLP before that acceptance.
+> sizes. ⚠️ Counts are not decision-grade until ch. 14 step 2 approves and commits
+> the human-counted Home baseline; one clipped-only panel is still `unknown`. Do
+> not build PLP before that acceptance.
 
 **Status: HOME PIPELINE VERIFIED AND SKILL PROMOTED — PLP next.** Everything
 here derives from live runs against `com.bestbuy.android` v26.6.11 on the
@@ -42,6 +46,14 @@ per-test loop code.
     only covered about half of Home. Raise Home's explicit canary cap to
     `maxSweeps: 24` and require at least 20 sweeps before calling the run useful.
     Treat `max-sweeps` as a bounded dynamic-feed outcome, not as a helper failure.
+  - 2026-07-17 calibration showed the full-screen swipe calculation could skip
+    complete ad views because fixed header/tab chrome leaves only about 800 px of
+    scrollable content. Home now declares a `0.26..0.885` content viewport, giving
+    a 640 px swipe at 20% overlap; its safety cap is 65 and the live run ended at
+    viewport 54 via `stable-tree`.
+  - `mobilecli` reports scale `1` on the 320-dpi `Small_Phone` emulator while
+    Android reports density scale `2`. Home supplies an explicit, overridable
+    measurement scale until the driver exposes correct density.
   - Direct `dump ui` latency ranges from roughly 2s to 22s in this environment;
     keep this visible as a mobilecli-server investigation instead of burying it in
     larger caps and timeouts forever.
@@ -60,6 +72,12 @@ export interface SweepOptions {
   maxSweeps?: number;                // SAFETY CAP ONLY, default 30 — hitting it is logged loudly, never silent
   settleMs?: number;                 // default 800
   overlapFraction?: number;          // default 0.2 — see 13.3 scroll mechanics
+  contentViewport?: {                // fixed app chrome excluded from swipe/progress
+    topFraction: number;
+    bottomFraction: number;
+  };
+  slotMeasurementScale?: number;     // override incorrect driver density metadata
+  replayMode?: boolean;              // consume every recorded frame; ignore live stops
   footerSentinels?: string[];        // identifiers/text that mean "true page end"
   attachEvery?: boolean;             // default false — see 13.5 report budget
 }
@@ -67,7 +85,8 @@ export interface SweepOptions {
 export interface SweepResult {
   placements: AdPlacementRecord[];   // deduped, each with sweepIndex
   sweepsPerformed: number;
-  endReason: 'stable-tree' | 'footer-sentinel' | 'max-sweeps';
+  endReason: 'stable-tree' | 'footer-sentinel' | 'no-scroll-progress' |
+    'max-sweeps' | 'loading-timeout' | 'tree-unavailable';
   viewportsWithAds: number[];        // sweep indices that contained placements
   firstTree: ViewNode[];             // identity + golden-corpus evidence
   finalTree: ViewNode[];             // terminal viewport tree evidence
@@ -81,9 +100,10 @@ capture evidence → `swipe('up')` → settle. Details below.
 
 ## 13.3 Scroll mechanics
 
-- Swipe distance = `viewportHeight * (1 - overlapFraction)` — 20% overlap so content
-  straddling a viewport boundary is never missed. Get viewport from
-  `device.screenSize()` once, not hardcoded 600.
+- Swipe distance = `scrollableContentHeight * (1 - overlapFraction)` — 20% overlap
+  so content straddling a boundary is never missed. The default content viewport
+  is the full screen; pages with fixed chrome declare fractional top/bottom bounds.
+  Home's live-verified `0.26..0.885` band produces a 640 px swipe on 720x1280.
 - Swipe start point: horizontal center, 85% viewport height — below the content
   center so RN list swipes are reliable, but still above the fixed bottom tab bar.
 - Before the sweep starts: the CALLER gates page readiness (each page object knows its
@@ -188,16 +208,18 @@ clipping, one-sweep observation gaps, rotating duplicate nodes). Fix the identit
 model once instead of patching each symptom:
 
 1. **Normalize geometry before classification.** Convert runtime bounds to
-   density-independent points using `ScreenSize.scale` (fetch alongside width/height)
-   before comparing to design sizes. Verified: the 320x50 marquee renders at 560x88
-   raw — every display ad currently classifies as `unknown` and falls to the
-   aspect-ratio fallback.
-2. **Never classify clipped fragments.** Android reports bounds pre-clipped to the
+   density-independent points using the measured density scale before comparing to
+   design sizes. Verified: the 320x50 marquee renders responsively at 560x88 raw;
+   `mobilecli` currently reports scale 1 on the 2x emulator, so Home supplies an
+   overridable scale 2 until the driver metadata is fixed.
+2. **Never size-classify clipped display fragments.** Android reports bounds pre-clipped to the
    viewport (corpus-verified: all records inside 720x1280, so `visibleFraction` is
    always ~1 and the `clipped` health status is dead code). An observation whose
    bounds touch the viewport top/bottom edge is a *fragment*: match it to an
-   existing slot by structural identifier + horizontal band, never by template, and
-   drop the `clipped` health branch in favor of edge-touch detection.
+   existing slot by structural identifier + horizontal band, never by measured
+   template, and drop the `clipped` health branch in favor of edge-touch detection.
+   Structure-only sponsored modules remain classifiable while clipped because their
+   template does not depend on geometry.
 3. **Slot identity = structural identifier + page position band, not template.**
    The template-equality continuity rule (`ad-slot-tracker.ts`) is what mints
    phantom slots when the ratio fallback flips template between sweeps

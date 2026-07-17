@@ -3,9 +3,10 @@
 > **Build status (2026-07-16):** The table below is the milestone-level truth;
 > every chapter now carries its own detailed "Build status" block (built / not
 > built / works-as-expected / known defects + why) — consult the chapter before
-> picking up work in its area. Current build queue: ch. 14 §14.7 step 2
-> (human-counted Home calibration → uncertainty → runtime trio → PLP). Step 1's
-> identity and geometry redesign is implemented and corpus-green.
+> picking up work in its area. Current build queue: finish ch. 14 §14.7 step 2
+> by human-reviewing run `bestbuy-home-20260717003950207` and committing its
+> replay baseline, then continue uncertainty → runtime trio → PLP. The capture
+> and replay harness is built; candidate pipeline counts are not golden truth.
 
 Status legend: ⬜ not started · 🔶 in progress · ✅ done. Closing a milestone requires
 folding what was *learned* back into the affected chapters (see [README](README.md)).

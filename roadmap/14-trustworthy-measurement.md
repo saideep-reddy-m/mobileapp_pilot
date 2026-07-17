@@ -1,11 +1,13 @@
 # 14 — Trustworthy Measurement
 
-> **Build status (2026-07-16):** 🔶 In progress. ✅ §14.7 step 1 is implemented
-> and unit/corpus-green: structural slot identity, density normalization,
-> fragment semantics, gap-tolerant one-to-one matching, shared geometry, and
-> catalog-owned display sizes. ⚠️ The instrument is still not decision-grade:
-> no retained run has a human-authored golden count. Next actionable step:
-> §14.7 step 2 (calibration harness + first Home count).
+> **Build status (2026-07-17):** 🔶 In progress. ✅ §14.7 step 1 is implemented.
+> 🔶 Step 2 infrastructure is now built and live-verified: provenance validation,
+> paired screenshot/tree capture, full-capture replay mode, density override,
+> content-viewport swipe geometry, and structural/product-grid coverage. Live run
+> `bestbuy-home-20260717003950207` completed 54 viewports via `stable-tree` and the
+> pipeline observed 8 modules / 15 creatives / 8 slots. ⚠️ Those are candidate
+> counts, not decision-grade truth: human review and committed `expected-counts.json`
+> are still missing, and one clipped-only display panel remains unclassified.
 
 
 **Status: BUILD SPEC — sequenced and ready.** The 2026-07-16 review of the slot
@@ -128,7 +130,7 @@ Effort ~½ day; can trail the others.
 | Step | Status | Work | Effort | Unblocks |
 |---|---|---|---|---|
 | 1 | ✅ Complete | Identity model + geometry consolidation (13.9) | ~2 days | everything below |
-| 2 | 🔶 Next | Calibration harness + first human count (home corpus) | ~½ day | CI coverage of measurement logic |
+| 2 | 🔶 In progress | Harness + paired Home capture built; human count and committed replay baseline pending | ~½ day | CI coverage of measurement logic |
 | 3 | ⬜ Not started | Uncertainty semantics + invariants (report v2) | ~1 day | defensible reports |
 | 4 | ⬜ Not started | Skills runtime trio | ~1 day | milestone 5 recording |
 | 5 | ⬜ Not started | Reproducibility gate | ~½ day | degradation detection |
