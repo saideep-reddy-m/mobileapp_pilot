@@ -126,13 +126,13 @@ test('sweepPage sizes swipes from the scrollable content viewport', async () => 
   await sweepPage({
     screen,
     screenSize: async () => screenSize,
-    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.885 },
     pageName: 'Home',
     footerSentinels: ['Unified-Footer'],
     settleMs: 0,
   }, new FakeTestInfo());
 
-  expect(screen.swipes[0]?.distance).toBe(645);
+  expect(screen.swipes[0]?.distance).toBe(640);
 });
 
 test('sweepPage attaches paired evidence for every accepted calibration viewport', async () => {
@@ -485,7 +485,7 @@ test('sweepPage can override an incorrect driver density for slot measurement', 
     screen: new FakeScreen([[marquee], [footerNode()]]),
     screenSize: async () => ({ width: 720, height: 1280, scale: 1 }),
     slotMeasurementScale: 2,
-    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.885 },
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
     footerSentinels: ['Unified-Footer'],
@@ -510,7 +510,7 @@ test('sweepPage does not force a concrete template from aspect ratio alone', asy
     screenSize: async () => screenSize,
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
-    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.885 },
     footerSentinels: ['Unified-Footer'],
     settleMs: 0,
   }, new FakeTestInfo());
@@ -567,7 +567,7 @@ test('sweepPage marks post-scroll records clipped by the app content band as fra
     slotMeasurementScale: 2,
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
-    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.885 },
     footerSentinels: ['Unified-Footer'],
     settleMs: 0,
   }, new FakeTestInfo());
@@ -603,7 +603,7 @@ test('sweepPage recognizes the live sponsored product-grid structure as a slot',
     screenSize: async () => screenSize,
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
-    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.885 },
     footerSentinels: ['Unified-Footer'],
     settleMs: 0,
   }, new FakeTestInfo());
@@ -630,7 +630,7 @@ test('sweepPage structurally classifies a clipped sponsored module', async () =>
     screenSize: async () => screenSize,
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
-    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.885 },
     footerSentinels: ['Unified-Footer'],
     settleMs: 0,
   }, new FakeTestInfo());

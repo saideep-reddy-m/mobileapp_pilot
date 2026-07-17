@@ -27,7 +27,7 @@ const HOME_MIN_FULL_PAGE_SWEEPS = 20;
 const HOME_LOADING_ATTEMPTS = 30;
 const HOME_TREE_READ_ATTEMPTS = 3;
 const HOME_TREE_RETRY_DELAY_MS = 1_000;
-const HOME_CONTENT_VIEWPORT = { topFraction: 0.26, bottomFraction: 0.89 } as const;
+const HOME_CONTENT_VIEWPORT = { topFraction: 0.26, bottomFraction: 0.885 } as const;
 const CALIBRATION_CAPTURE = process.env['BESTBUY_CALIBRATION_CAPTURE'] === '1';
 // mobilecli currently reports scale=1 for the 320-dpi Small_Phone emulator.
 // Keep the measured Android density explicit and overridable for other devices.
