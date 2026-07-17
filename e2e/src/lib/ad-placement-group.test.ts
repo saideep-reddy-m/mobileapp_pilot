@@ -119,6 +119,40 @@ test('does not merge nearby independent panel modules', () => {
   ]);
 });
 
+test('does not let disclosure proximity merge adjacent structural ad modules', () => {
+  const displayBannerId = 'Generic-Custom-AdBanner-Component-TestID';
+  const sponsoredLayoutId = 'Sponsored-Layout-Container-TestID';
+  const modules = groupViewportPlacements([
+    record({
+      label: 'Sponsored',
+      bounds: { x: 80, y: 531, width: 560, height: 199 },
+      placement_type: 'display_ad',
+      ad_format: 'unknown',
+      source: { identifier: displayBannerId, resourceId: null, ancestry: [] },
+      evidence: ['ad-identifier', 'sponsored-label'],
+    }),
+    record({
+      label: 'Sponsored',
+      bounds: { x: 539, y: 706, width: 101, height: 24 },
+      source: {
+        identifier: 'sponsored-label-TestID',
+        resourceId: null,
+        ancestry: [displayBannerId],
+      },
+      evidence: ['sponsored-identifier', 'sponsored-label'],
+    }),
+    record({
+      label: sponsoredLayoutId,
+      bounds: { x: 0, y: 762, width: 720, height: 372 },
+      source: { identifier: sponsoredLayoutId, resourceId: null, ancestry: [] },
+      evidence: ['sponsored-identifier'],
+    }),
+  ]);
+
+  expect(modules).toHaveLength(2);
+  expect(modules.map((module) => module.sourceRecordCount)).toEqual([2, 1]);
+});
+
 test('collapses a clipped child into its containing full module bounds', () => {
   const containerId = 'Sponsored-Layout-Container-TestID';
   const modules = groupViewportPlacements([

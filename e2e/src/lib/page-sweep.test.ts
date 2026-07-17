@@ -535,6 +535,44 @@ test('sweepPage marks post-scroll records clipped by the app content band as fra
   ]);
 });
 
+test('sweepPage recognizes the live sponsored product-grid structure as a slot', async () => {
+  const sponsoredGrid = node({
+    identifier: 'sponsored-grid-header-container',
+    bounds: { x: 0, y: 790, width: 720, height: 152 },
+    children: [
+      node({
+        identifier: 'sponsored-grid-header',
+        text: 'Featured products',
+        bounds: { x: 32, y: 822, width: 353, height: 48 },
+      }),
+      node({
+        identifier: 'sponsored-grid-sub-header',
+        text: 'Sponsored',
+        bounds: { x: 32, y: 874, width: 353, height: 36 },
+      }),
+    ],
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[sponsoredGrid], [footerNode()]]),
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations).toEqual([
+    expect.objectContaining({
+      logicalName: 'sponsored-products',
+      template: 'sponsored_product_module',
+      structuralIdentifier: 'sponsored-grid-header-container',
+      classification: 'structural',
+      disclosurePresent: true,
+    }),
+  ]);
+});
+
 test('sweepPage evaluates and attaches the best visible slot crop', async () => {
   const pixels = Buffer.alloc(screenSize.width * screenSize.height * 3);
   for (let index = 0; index < pixels.length; index += 3) {

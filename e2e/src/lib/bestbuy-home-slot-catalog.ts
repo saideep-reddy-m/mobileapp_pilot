@@ -3,6 +3,8 @@ import type { AdSlotTemplate } from './ad-slot.js';
 const DISPLAY_BANNER_SELECTOR = 'Generic-Custom-AdBanner-Component-TestID';
 const SPONSORED_LAYOUT_SELECTOR = 'Sponsored-Layout-Container-TestID';
 const SPONSORED_LABEL_SELECTOR = 'sponsored-label-TestID';
+const SPONSORED_GRID_SELECTOR = 'sponsored-grid-header-container';
+const SPONSORED_GRID_LABEL_SELECTOR = 'sponsored-grid-sub-header';
 
 export const HOME_SLOT_CATALOG = [
   {
@@ -59,8 +61,8 @@ export const HOME_SLOT_CATALOG = [
     referenceInstance: 1,
     template: 'sponsored_product_module',
     expectedSize: null,
-    structuralSelectors: [SPONSORED_LAYOUT_SELECTOR],
-    disclosureSelectors: [SPONSORED_LABEL_SELECTOR],
+    structuralSelectors: [SPONSORED_LAYOUT_SELECTOR, SPONSORED_GRID_SELECTOR],
+    disclosureSelectors: [SPONSORED_LABEL_SELECTOR, SPONSORED_GRID_LABEL_SELECTOR],
     disclosureRequired: true,
     expectedAnalytics: { impression: 'ad_impression', click: 'ad_click' },
     provenance: 'supplied-design-reference:sponsored-product-module',

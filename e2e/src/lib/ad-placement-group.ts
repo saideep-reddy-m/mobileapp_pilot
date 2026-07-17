@@ -63,6 +63,9 @@ function shouldGroup(left: AdPlacementRecord, right: AdPlacementRecord): boolean
   if (isDisclosure(left) || isDisclosure(right)) {
     const disclosure = isDisclosure(left) ? left : right;
     const candidate = disclosure === left ? right : left;
+    const disclosureRoot = structuralGroupRoot(disclosure);
+    const candidateRoot = structuralGroupRoot(candidate);
+    if (disclosureRoot && candidateRoot && disclosureRoot !== candidateRoot) return false;
     return horizontalOverlap(disclosure.bounds, candidate.bounds) >= 0.5 &&
       disclosureGapAbove(disclosure.bounds, candidate.bounds) <= 80;
   }
@@ -86,7 +89,9 @@ function isStructuralAdIdentifier(value: string): boolean {
 }
 
 function isDisclosure(record: AdPlacementRecord): boolean {
-  return /^(ad|advert|advertisement|sponsored|promoted)$/i.test(record.label.trim());
+  if (!/^(ad|advert|advertisement|sponsored|promoted)$/i.test(record.label.trim())) return false;
+  const ownIdentifier = record.source.identifier ?? record.source.resourceId;
+  return ownIdentifier === null || /(?:label|disclosure)/i.test(ownIdentifier);
 }
 
 function toPlacementModule(records: AdPlacementRecord[]): AdPlacementModule {
