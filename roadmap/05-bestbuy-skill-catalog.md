@@ -38,4 +38,27 @@ Home evidence:
 - Retained corpus: `e2e/fixtures/bestbuy/live/bestbuy-home-20260716000647578/`
 - Still pending: ad impression/click analytics validation and all non-Home page skills
 
+## Real-device recon (2026-07-17, Pixel 8a — feeds PLP/PDP slot catalogs)
+
+Manual CLI walk of search → PLP → PDP on physical hardware. TestID coverage holds
+on every page; sponsored infrastructure is richer than assumed:
+
+- **PLP** (`laptop` results): `rn-sponsored` marker; `PromoPLPProductListItem-TestID-<n>`
+  (indexed promoted products) + `PromoPLPProductListSection-TestID`;
+  `Generic-Custom-AdBanner-Component-TestID` (in-grid display ad); `Badge-Button/-Template-TestID`;
+  visible `Sponsored` text; `Filter & Sort` control; loading state uses
+  `PlpSkeleton-ProductCard-<n>` (matches the sweep's loading regex as-is).
+- **PDP** (below the fold): `Sponsored-PDP-Trench-TestID` (named PDP ad slot!),
+  `Sponsored-Carousel-Item-TestID-<n>` + `-Touchable`, `Sponsored-Layout-Container-TestID`,
+  `Sponsored-Header-TestID`/`-Large`, `Sponsored-Wrapper-TestID`, `sponsored-label-TestID`,
+  `sponsored-carousel-item-image-overlay-TestID`, plus the AdBanner component again;
+  three visible `Sponsored` disclosures. Above the fold: `Product-Details-Title-TestID`,
+  `price-block-customer-price`.
+- Cart intentionally NOT recon'd on this device — it is a personal phone with a real
+  account; cart mutation recon belongs on the emulator's test state.
+
+Implication: the PLP/PDP slot catalogs can be built from *named* selectors, not
+label-guessing — even stronger footing than Home (where banners needed the AdBanner
+identifier heuristic).
+
 Next: [06 — Ad-placement layer](06-ad-placement-layer.md)
