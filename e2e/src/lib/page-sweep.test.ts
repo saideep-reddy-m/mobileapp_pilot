@@ -418,7 +418,7 @@ test('sweepPage classifies display slots from density-normalized dimensions', as
 
   const result = await sweepPage({
     screen: new FakeScreen([[marquee], [footerNode()]]),
-    screenSize: async () => ({ width: 720, height: 1280, scale: 1.75 }),
+    screenSize: async () => ({ width: 720, height: 1280, scale: 2 }),
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
     footerSentinels: ['Unified-Footer'],
@@ -430,6 +430,29 @@ test('sweepPage classifies display slots from density-normalized dimensions', as
     template: 'marquee_320x50',
     classification: 'measured',
     fragment: false,
+  });
+});
+
+test('sweepPage can override an incorrect driver density for slot measurement', async () => {
+  const marquee = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 80, y: 336, width: 560, height: 88 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[marquee], [footerNode()]]),
+    screenSize: async () => ({ width: 720, height: 1280, scale: 1 }),
+    slotMeasurementScale: 2,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations[0]).toMatchObject({
+    logicalName: 'marquee',
+    template: 'marquee_320x50',
+    classification: 'measured',
   });
 });
 
@@ -478,6 +501,38 @@ test('sweepPage marks viewport-edge observations as unclassified fragments', asy
     fragment: true,
     horizontalBand: 5,
   });
+});
+
+test('sweepPage marks post-scroll records clipped by the app content band as fragments', async () => {
+  const topFragment = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 80, y: 336, width: 560, height: 78 },
+  });
+  const bottomFragment = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 80, y: 1034, width: 560, height: 100 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([
+      [node({ identifier: 'first-content', bounds: { x: 0, y: 500, width: 720, height: 100 } })],
+      [topFragment, bottomFragment],
+      [footerNode()],
+    ]),
+    screenSize: async () => ({ width: 720, height: 1280, scale: 1 }),
+    slotMeasurementScale: 2,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations).toHaveLength(2);
+  expect(result.slotObservations.map((observation) => observation.fragment)).toEqual([true, true]);
+  expect(result.slotObservations.map((observation) => observation.classification)).toEqual([
+    'unclassified',
+    'unclassified',
+  ]);
 });
 
 test('sweepPage evaluates and attaches the best visible slot crop', async () => {

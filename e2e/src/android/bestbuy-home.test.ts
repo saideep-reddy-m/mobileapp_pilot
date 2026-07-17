@@ -28,6 +28,11 @@ const HOME_LOADING_ATTEMPTS = 30;
 const HOME_TREE_READ_ATTEMPTS = 3;
 const HOME_TREE_RETRY_DELAY_MS = 1_000;
 const CALIBRATION_CAPTURE = process.env['BESTBUY_CALIBRATION_CAPTURE'] === '1';
+// mobilecli currently reports scale=1 for the 320-dpi Small_Phone emulator.
+// Keep the measured Android density explicit and overridable for other devices.
+const HOME_SLOT_MEASUREMENT_SCALE = Number(
+  process.env['BESTBUY_SLOT_MEASUREMENT_SCALE'] ?? '2',
+);
 const TAB_BAR_ITEMS = [
   'bottomTabItem-Home',
   'bottomTabItem-Products',
@@ -86,6 +91,7 @@ test.describe('Best Buy Android home', () => {
       treeReadRetries: HOME_TREE_READ_ATTEMPTS,
       treeRetryDelayMs: HOME_TREE_RETRY_DELAY_MS,
       slotCatalog: HOME_SLOT_CATALOG,
+      slotMeasurementScale: HOME_SLOT_MEASUREMENT_SCALE,
       attachEvery: CALIBRATION_CAPTURE,
       attachEveryTree: CALIBRATION_CAPTURE,
     }, testInfo);

@@ -47,6 +47,7 @@ export interface SweepOptions {
   treeRetryDelayMs?: number
   loadingRetries?: number
   slotCatalog?: readonly AdSlotTemplate[]
+  slotMeasurementScale?: number
 }
 
 export type SweepEndReason =
@@ -105,8 +106,11 @@ const PLACEMENT_DOWNWARD_TOLERANCE_PX = 32;
 const DEFAULT_TREE_RETRY_DELAY_MS = 250;
 const NO_SCROLL_PROGRESS_LIMIT = 2;
 const SCROLL_PROGRESS_TOLERANCE_PX = 2;
-const CONTENT_TOP_FRACTION = 0.25;
-const CONTENT_BOTTOM_FRACTION = 0.88;
+const CONTENT_TOP_FRACTION = 0.26;
+const CONTENT_BOTTOM_FRACTION = 0.89;
+const CONTENT_EDGE_TOLERANCE_PX = 8;
+const DISPLAY_SLOT_HEIGHT_TOLERANCE = 12;
+const DISPLAY_SLOT_WIDTH_TOLERANCE_FRACTION = 0.2;
 
 export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 'attach'>): Promise<SweepResult> {
   const maxSweeps = options.maxSweeps ?? DEFAULT_MAX_SWEEPS;
@@ -220,6 +224,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
       options.slotCatalog ?? [],
       sweepIndex,
       size,
+      options.slotMeasurementScale ?? size.scale,
     );
     slotObservations.push(...currentSlotObservations);
     const found = groupViewportPlacements(rawRecords);
@@ -375,6 +380,7 @@ function toSlotObservations(
   catalog: readonly AdSlotTemplate[],
   sweepIndex: number,
   size: ScreenSize,
+  measurementScale: number,
 ): AdSlotObservation[] {
   const observations: AdSlotObservation[] = [];
 
@@ -383,8 +389,8 @@ function toSlotObservations(
     const candidates = catalog.filter((slot) => slot.structuralSelectors.includes(structuralIdentifier));
     if (candidates.length === 0) continue;
 
-    const fragment = touchesVerticalEdge(record.bounds, size.height);
-    const selection = classifyTemplate(record, candidates, size.scale, fragment);
+    const fragment = isClippedSlotObservation(record.bounds, size, sweepIndex);
+    const selection = classifyTemplate(record, candidates, measurementScale, fragment);
     const catalogPage = candidates[0]!.page;
     observations.push({
       page: selection.template?.page ?? catalogPage,
@@ -403,6 +409,18 @@ function toSlotObservations(
   }
 
   return observations;
+}
+
+function isClippedSlotObservation(bounds: Bounds, size: ScreenSize, sweepIndex: number): boolean {
+  if (touchesVerticalEdge(bounds, size.height)) return true;
+
+  const contentTop = size.height * CONTENT_TOP_FRACTION;
+  const contentBottom = size.height * CONTENT_BOTTOM_FRACTION;
+  const touchesContentTop = bounds.y <= contentTop + CONTENT_EDGE_TOLERANCE_PX;
+  const touchesContentBottom = bounds.y + bounds.height >=
+    contentBottom - CONTENT_EDGE_TOLERANCE_PX;
+
+  return touchesContentBottom || (sweepIndex > 0 && touchesContentTop);
 }
 
 function classifyTemplate(
@@ -426,8 +444,9 @@ function classifyTemplate(
         Math.abs(normalized.height - candidate.expectedSize!.height),
     }))
     .filter(({ candidate }) =>
-      Math.abs(normalized.width - candidate.expectedSize!.width) <= 24 &&
-      Math.abs(normalized.height - candidate.expectedSize!.height) <= 24)
+      Math.abs(normalized.width - candidate.expectedSize!.width) <=
+        candidate.expectedSize!.width * DISPLAY_SLOT_WIDTH_TOLERANCE_FRACTION &&
+      Math.abs(normalized.height - candidate.expectedSize!.height) <= DISPLAY_SLOT_HEIGHT_TOLERANCE)
     .sort((left, right) => left.distance - right.distance)[0]?.candidate;
   if (measured) return { template: measured, classification: 'measured' };
 
