@@ -117,6 +117,24 @@ test('sweepPage captures through a footer sentinel and uses viewport-sized overl
   expect(result.rawPlacementRecords[0]?.sweepIndex).toBe(1);
 });
 
+test('sweepPage sizes swipes from the scrollable content viewport', async () => {
+  const screen = new FakeScreen([
+    [node({ identifier: 'content', bounds: { x: 0, y: 500, width: 720, height: 100 } })],
+    [footerNode()],
+  ]);
+
+  await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(screen.swipes[0]?.distance).toBe(645);
+});
+
 test('sweepPage attaches paired evidence for every accepted calibration viewport', async () => {
   const testInfo = new FakeTestInfo();
   const result = await sweepPage({
@@ -200,6 +218,30 @@ test('sweepPage stops after two swipes make no scroll progress despite carousel 
   expect(result.endReason).toBe('no-scroll-progress');
   expect(result.sweepsPerformed).toBe(3);
   expect(screen.swipes).toHaveLength(2);
+});
+
+test('sweepPage replay mode consumes every recorded viewport despite live stop signals', async () => {
+  const recorded = () => [
+    node({
+      identifier: 'stationary-anchor',
+      text: 'Recorded frame',
+      bounds: { x: 20, y: 700, width: 680, height: 100 },
+    }),
+  ];
+  const screen = new FakeScreen([recorded(), recorded(), recorded(), recorded()]);
+
+  const result = await sweepPage({
+    screen,
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    maxSweeps: 4,
+    replayMode: true,
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.sweepsPerformed).toBe(4);
+  expect(result.endReason).toBe('max-sweeps');
+  expect(screen.swipes).toHaveLength(3);
 });
 
 test('sweepPage does not treat a repeated loading skeleton as a stable page end', async () => {
@@ -443,6 +485,7 @@ test('sweepPage can override an incorrect driver density for slot measurement', 
     screen: new FakeScreen([[marquee], [footerNode()]]),
     screenSize: async () => ({ width: 720, height: 1280, scale: 1 }),
     slotMeasurementScale: 2,
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
     footerSentinels: ['Unified-Footer'],
@@ -467,6 +510,7 @@ test('sweepPage does not force a concrete template from aspect ratio alone', asy
     screenSize: async () => screenSize,
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
     footerSentinels: ['Unified-Footer'],
     settleMs: 0,
   }, new FakeTestInfo());
@@ -523,6 +567,7 @@ test('sweepPage marks post-scroll records clipped by the app content band as fra
     slotMeasurementScale: 2,
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
     footerSentinels: ['Unified-Footer'],
     settleMs: 0,
   }, new FakeTestInfo());
@@ -558,6 +603,7 @@ test('sweepPage recognizes the live sponsored product-grid structure as a slot',
     screenSize: async () => screenSize,
     pageName: 'Home',
     slotCatalog: HOME_SLOT_CATALOG,
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
     footerSentinels: ['Unified-Footer'],
     settleMs: 0,
   }, new FakeTestInfo());
@@ -571,6 +617,30 @@ test('sweepPage recognizes the live sponsored product-grid structure as a slot',
       disclosurePresent: true,
     }),
   ]);
+});
+
+test('sweepPage structurally classifies a clipped sponsored module', async () => {
+  const sponsoredLayout = node({
+    identifier: 'Sponsored-Layout-Container-TestID',
+    bounds: { x: 0, y: 762, width: 720, height: 372 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[sponsoredLayout], [footerNode()]]),
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    contentViewport: { topFraction: 0.26, bottomFraction: 0.89 },
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations[0]).toMatchObject({
+    logicalName: 'sponsored-products',
+    template: 'sponsored_product_module',
+    classification: 'structural',
+    fragment: true,
+  });
 });
 
 test('sweepPage evaluates and attaches the best visible slot crop', async () => {

@@ -19,7 +19,7 @@ const HOME_CART_BUTTON = 'cartButton-UnifiedHeader-TestID';
 // First hydrated body block — the signal that home content (not just the
 // header chrome) has finished loading past the splash animation.
 const HOME_STORY_BLOCK = 'story-boundary';
-const HOME_SWEEP_CAP = 45;
+const HOME_SWEEP_CAP = 65;
 const HOME_MIN_FULL_PAGE_SWEEPS = 20;
 // Lazy Home sections have remained skeletonized for longer than four seconds
 // on the Android emulator, then hydrated without intervention. Give this live
@@ -27,6 +27,7 @@ const HOME_MIN_FULL_PAGE_SWEEPS = 20;
 const HOME_LOADING_ATTEMPTS = 30;
 const HOME_TREE_READ_ATTEMPTS = 3;
 const HOME_TREE_RETRY_DELAY_MS = 1_000;
+const HOME_CONTENT_VIEWPORT = { topFraction: 0.26, bottomFraction: 0.89 } as const;
 const CALIBRATION_CAPTURE = process.env['BESTBUY_CALIBRATION_CAPTURE'] === '1';
 // mobilecli currently reports scale=1 for the 320-dpi Small_Phone emulator.
 // Keep the measured Android density explicit and overridable for other devices.
@@ -92,6 +93,7 @@ test.describe('Best Buy Android home', () => {
       treeRetryDelayMs: HOME_TREE_RETRY_DELAY_MS,
       slotCatalog: HOME_SLOT_CATALOG,
       slotMeasurementScale: HOME_SLOT_MEASUREMENT_SCALE,
+      contentViewport: HOME_CONTENT_VIEWPORT,
       attachEvery: CALIBRATION_CAPTURE,
       attachEveryTree: CALIBRATION_CAPTURE,
     }, testInfo);

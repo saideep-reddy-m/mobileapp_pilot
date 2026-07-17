@@ -48,6 +48,16 @@ export interface SweepOptions {
   loadingRetries?: number
   slotCatalog?: readonly AdSlotTemplate[]
   slotMeasurementScale?: number
+  replayMode?: boolean
+  contentViewport?: {
+    topFraction: number
+    bottomFraction: number
+  }
+}
+
+interface VerticalViewport {
+  top: number
+  bottom: number
 }
 
 export type SweepEndReason =
@@ -106,8 +116,6 @@ const PLACEMENT_DOWNWARD_TOLERANCE_PX = 32;
 const DEFAULT_TREE_RETRY_DELAY_MS = 250;
 const NO_SCROLL_PROGRESS_LIMIT = 2;
 const SCROLL_PROGRESS_TOLERANCE_PX = 2;
-const CONTENT_TOP_FRACTION = 0.26;
-const CONTENT_BOTTOM_FRACTION = 0.89;
 const CONTENT_EDGE_TOLERANCE_PX = 8;
 const DISPLAY_SLOT_HEIGHT_TOLERANCE = 12;
 const DISPLAY_SLOT_WIDTH_TOLERANCE_FRACTION = 0.2;
@@ -120,8 +128,9 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   const loadingAttempts = Math.max(1, options.loadingRetries ?? DEFAULT_LOADING_ATTEMPTS);
   const treeRetryDelayMs = options.treeRetryDelayMs ?? DEFAULT_TREE_RETRY_DELAY_MS;
   const size = await options.screenSize();
+  const contentViewport = resolveContentViewport(size, options.contentViewport);
   const swipeOptions: SwipeOptions = {
-    distance: Math.round(size.height * (1 - overlapFraction)),
+    distance: Math.round((contentViewport.bottom - contentViewport.top) * (1 - overlapFraction)),
     startX: Math.round(size.width / 2),
     startY: Math.round(size.height * 0.85),
   };
@@ -204,7 +213,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     }
     previousFingerprint = fingerprint;
 
-    const anchorPositions = contentAnchorPositions(tree, size);
+    const anchorPositions = contentAnchorPositions(tree, contentViewport);
     if (hasNoScrollProgress(previousAnchorPositions, anchorPositions)) {
       noScrollProgressCount += 1;
     } else {
@@ -225,10 +234,17 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
       sweepIndex,
       size,
       options.slotMeasurementScale ?? size.scale,
+      contentViewport,
     );
     slotObservations.push(...currentSlotObservations);
     const found = groupViewportPlacements(rawRecords);
-    const changedPlacements = mergeSweptPlacements(placements, found, sweepIndex, size);
+    const changedPlacements = mergeSweptPlacements(
+      placements,
+      found,
+      sweepIndex,
+      size,
+      contentViewport,
+    );
     if (found.length > 0) {
       viewportsWithAds.push(sweepIndex);
     }
@@ -257,15 +273,17 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
       }
     }
 
-    const terminalReason = hasFooter
-      ? 'footer-sentinel'
-      : stableFingerprintCount >= 2
-        ? 'stable-tree'
-        : noScrollProgressCount >= NO_SCROLL_PROGRESS_LIMIT
-          ? 'no-scroll-progress'
-          : sweepIndex === maxSweeps - 1
-            ? 'max-sweeps'
-            : undefined;
+    const terminalReason: SweepEndReason | undefined = options.replayMode === true
+      ? sweepIndex === maxSweeps - 1 ? 'max-sweeps' : undefined
+      : hasFooter
+        ? 'footer-sentinel'
+        : stableFingerprintCount >= 2
+          ? 'stable-tree'
+          : noScrollProgressCount >= NO_SCROLL_PROGRESS_LIMIT
+            ? 'no-scroll-progress'
+            : sweepIndex === maxSweeps - 1
+              ? 'max-sweeps'
+              : undefined;
     if (changedPlacements.length > 0 || terminalReason) {
       await attachCheckpoint(testInfo, options.pageName, sweepIndex, terminalReason, {
         placements,
@@ -381,6 +399,7 @@ function toSlotObservations(
   sweepIndex: number,
   size: ScreenSize,
   measurementScale: number,
+  contentViewport: VerticalViewport,
 ): AdSlotObservation[] {
   const observations: AdSlotObservation[] = [];
 
@@ -389,7 +408,7 @@ function toSlotObservations(
     const candidates = catalog.filter((slot) => slot.structuralSelectors.includes(structuralIdentifier));
     if (candidates.length === 0) continue;
 
-    const fragment = isClippedSlotObservation(record.bounds, size, sweepIndex);
+    const fragment = isClippedSlotObservation(record.bounds, size, sweepIndex, contentViewport);
     const selection = classifyTemplate(record, candidates, measurementScale, fragment);
     const catalogPage = candidates[0]!.page;
     observations.push({
@@ -411,14 +430,17 @@ function toSlotObservations(
   return observations;
 }
 
-function isClippedSlotObservation(bounds: Bounds, size: ScreenSize, sweepIndex: number): boolean {
+function isClippedSlotObservation(
+  bounds: Bounds,
+  size: ScreenSize,
+  sweepIndex: number,
+  contentViewport: VerticalViewport,
+): boolean {
   if (touchesVerticalEdge(bounds, size.height)) return true;
 
-  const contentTop = size.height * CONTENT_TOP_FRACTION;
-  const contentBottom = size.height * CONTENT_BOTTOM_FRACTION;
-  const touchesContentTop = bounds.y <= contentTop + CONTENT_EDGE_TOLERANCE_PX;
+  const touchesContentTop = bounds.y <= contentViewport.top + CONTENT_EDGE_TOLERANCE_PX;
   const touchesContentBottom = bounds.y + bounds.height >=
-    contentBottom - CONTENT_EDGE_TOLERANCE_PX;
+    contentViewport.bottom - CONTENT_EDGE_TOLERANCE_PX;
 
   return touchesContentBottom || (sweepIndex > 0 && touchesContentTop);
 }
@@ -432,6 +454,10 @@ function classifyTemplate(
   const uniqueCandidates = candidates.filter((candidate, index) =>
     candidates.findIndex((other) =>
       other.logicalName === candidate.logicalName && other.template === candidate.template) === index);
+  const structural = uniqueCandidates.length === 1 && uniqueCandidates[0]?.expectedSize === null
+    ? uniqueCandidates[0]
+    : undefined;
+  if (structural) return { template: structural, classification: 'structural' };
   if (fragment) return { classification: 'unclassified' };
 
   const normalized = normalizeBounds(record.bounds, scale);
@@ -450,10 +476,6 @@ function classifyTemplate(
     .sort((left, right) => left.distance - right.distance)[0]?.candidate;
   if (measured) return { template: measured, classification: 'measured' };
 
-  const structural = uniqueCandidates.length === 1 && uniqueCandidates[0]?.expectedSize === null
-    ? uniqueCandidates[0]
-    : undefined;
-  if (structural) return { template: structural, classification: 'structural' };
   return { classification: 'unclassified' };
 }
 
@@ -567,12 +589,13 @@ function mergeSweptPlacements(
   candidates: AdPlacementModule[],
   sweepIndex: number,
   size: ScreenSize,
+  contentViewport: VerticalViewport,
 ): SweptPlacementModule[] {
   const changed: SweptPlacementModule[] = [];
   const matchedPlacementIndexes = new Set<number>();
 
   for (const candidate of candidates) {
-    const observation = placementObservation(candidate, sweepIndex, size);
+    const observation = placementObservation(candidate, sweepIndex, size, contentViewport);
     const matchIndex = matchingPlacementIndex(
       placements,
       candidate,
@@ -682,13 +705,12 @@ function placementObservation(
   placement: AdPlacementModule,
   sweepIndex: number,
   size: ScreenSize,
+  contentViewport: VerticalViewport,
 ): SweptPlacementObservation {
-  const contentTop = size.height * CONTENT_TOP_FRACTION;
-  const contentBottom = size.height * CONTENT_BOTTOM_FRACTION;
   const visibleLeft = Math.max(placement.bounds.x, 0);
   const visibleRight = Math.min(placement.bounds.x + placement.bounds.width, size.width);
-  const visibleTop = Math.max(placement.bounds.y, contentTop);
-  const visibleBottom = Math.min(placement.bounds.y + placement.bounds.height, contentBottom);
+  const visibleTop = Math.max(placement.bounds.y, contentViewport.top);
+  const visibleBottom = Math.min(placement.bounds.y + placement.bounds.height, contentViewport.bottom);
   const visibleWidth = Math.max(0, visibleRight - visibleLeft);
   const visibleHeight = Math.max(0, visibleBottom - visibleTop);
   const placementArea = Math.max(1, area(placement.bounds));
@@ -753,14 +775,12 @@ function treeFingerprint(tree: ViewNode[]): string {
     .join('|');
 }
 
-function contentAnchorPositions(tree: ViewNode[], size: ScreenSize): Map<string, number[]> {
-  const minY = size.height * CONTENT_TOP_FRACTION;
-  const maxY = size.height * CONTENT_BOTTOM_FRACTION;
+function contentAnchorPositions(tree: ViewNode[], viewport: VerticalViewport): Map<string, number[]> {
   const positions = new Map<string, number[]>();
 
   for (const node of flattenTree(tree)) {
     if (isSystemUiNode(node) || !node.isVisible || node.bounds.width <= 0 || node.bounds.height <= 0) continue;
-    if (node.bounds.y < minY || node.bounds.y >= maxY) continue;
+    if (node.bounds.y < viewport.top || node.bounds.y >= viewport.bottom) continue;
 
     const identifier = node.identifier ?? node.resourceId;
     const text = [node.label, node.text, node.value].filter(Boolean).join(' ').trim();
@@ -774,6 +794,18 @@ function contentAnchorPositions(tree: ViewNode[], size: ScreenSize): Map<string,
 
   for (const values of positions.values()) values.sort((a, b) => a - b);
   return positions;
+}
+
+function resolveContentViewport(
+  size: ScreenSize,
+  configured: SweepOptions['contentViewport'],
+): VerticalViewport {
+  const topFraction = Math.max(0, Math.min(1, configured?.topFraction ?? 0));
+  const bottomFraction = Math.max(topFraction, Math.min(1, configured?.bottomFraction ?? 1));
+  return {
+    top: size.height * topFraction,
+    bottom: size.height * bottomFraction,
+  };
 }
 
 function hasNoScrollProgress(previous: Map<string, number[]>, current: Map<string, number[]>): boolean {
