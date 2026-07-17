@@ -58,6 +58,7 @@ function sweepResult(endReason: SweepEndReason, slots = HOME_SLOT_CATALOG.map((_
     errors: endReason === 'tree-unavailable' ? ['mobilecli dump failed'] : [],
     retryCounts: { treeRead: endReason === 'tree-unavailable' ? 3 : 0, loading: 0 },
     lastSuccessfulSweep: 40,
+    acceptedSweepIndexes: Array.from({ length: 41 }, (_, index) => index),
   };
 }
 

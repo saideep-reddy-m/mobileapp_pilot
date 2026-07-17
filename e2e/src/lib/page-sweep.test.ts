@@ -117,6 +117,36 @@ test('sweepPage captures through a footer sentinel and uses viewport-sized overl
   expect(result.rawPlacementRecords[0]?.sweepIndex).toBe(1);
 });
 
+test('sweepPage attaches paired evidence for every accepted calibration viewport', async () => {
+  const testInfo = new FakeTestInfo();
+  const result = await sweepPage({
+    screen: new FakeScreen([
+      [node({ identifier: 'content-0', text: 'First viewport' })],
+      [node({ identifier: 'content-1', text: 'Second viewport' })],
+      [footerNode()],
+    ]),
+    screenSize: async () => screenSize,
+    pageName: 'Home',
+    footerSentinels: ['Unified-Footer'],
+    attachEvery: true,
+    attachEveryTree: true,
+    settleMs: 0,
+  }, testInfo);
+
+  expect(result.sweepsPerformed).toBe(3);
+  expect(result.acceptedSweepIndexes).toEqual([0, 1, 2]);
+  expect(testInfo.attachments.map((attachment) => attachment.name)).toEqual(
+    expect.arrayContaining([
+      'home-sweep0-tree.json',
+      'home-sweep0-screenshot',
+      'home-sweep1-tree.json',
+      'home-sweep1-screenshot',
+      'home-sweep2-tree.json',
+      'home-sweep2-screenshot',
+    ]),
+  );
+});
+
 test('sweepPage waits for two stable fingerprints and ignores system UI clock churn', async () => {
   const content = node({ identifier: 'content-card', text: 'Same content', bounds: { x: 0, y: 200, width: 300, height: 80 } });
   const withClock = (clock: string) => [

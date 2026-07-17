@@ -42,6 +42,7 @@ export interface SweepOptions {
   overlapFraction?: number
   footerSentinels?: string[]
   attachEvery?: boolean
+  attachEveryTree?: boolean
   treeReadRetries?: number
   treeRetryDelayMs?: number
   loadingRetries?: number
@@ -90,6 +91,7 @@ export interface SweepResult {
     loading: number
   }
   lastSuccessfulSweep: number
+  acceptedSweepIndexes: number[]
 }
 
 const DEFAULT_MAX_SWEEPS = 30;
@@ -139,6 +141,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   const errors: string[] = [];
   const retryCounts = { treeRead: 0, loading: 0 };
   let lastSuccessfulSweep = -1;
+  const acceptedSweepIndexes: number[] = [];
 
   for (let sweepIndex = 0; sweepIndex < maxSweeps; sweepIndex++) {
     if (sweepIndex > 0) {
@@ -182,6 +185,10 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     finalTree = tree;
     sweepsPerformed += 1;
     lastSuccessfulSweep = sweepIndex;
+    acceptedSweepIndexes.push(sweepIndex);
+    if (options.attachEveryTree === true) {
+      await attachTree(testInfo, options.pageName, `sweep${sweepIndex}`, tree);
+    }
 
     // readUsableTree only returns trees with no loading nodes, so the
     // fingerprint can be compared directly.
@@ -313,6 +320,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     errors,
     retryCounts,
     lastSuccessfulSweep,
+    acceptedSweepIndexes,
   };
 }
 
@@ -789,7 +797,7 @@ function containsFooterSentinel(tree: ViewNode[], footerSentinels: string[]): bo
 async function attachTree(
   testInfo: Pick<TestInfo, 'attach'>,
   pageName: string,
-  name: 'first' | 'final',
+  name: string,
   tree: ViewNode[],
 ): Promise<void> {
   await testInfo.attach(`${slug(pageName)}-${name}-tree.json`, {

@@ -1,4 +1,56 @@
 import type { AdFormat } from './ad-placement.js';
+import { slug } from './sweep-geometry.js';
+
+export interface CalibrationCaptureManifestV1 {
+  schemaVersion: 1
+  runId: string
+  page: string
+  appVersion: string
+  reviewStatus: 'pending-human-review'
+  pipelineObserved: {
+    moduleCount: number
+    creativeCount: number
+    slotCount: number
+  }
+  evidence: {
+    viewportCount: number
+    screenshotAttachments: string[]
+    treeAttachments: string[]
+  }
+}
+
+export function buildCalibrationCaptureManifest(input: {
+  runId: string
+  page: string
+  appVersion: string
+  acceptedSweepIndexes: number[]
+  moduleCount: number
+  creativeCount: number
+  slotCount: number
+}): CalibrationCaptureManifestV1 {
+  const pageSlug = slug(input.page);
+  return {
+    schemaVersion: 1,
+    runId: input.runId,
+    page: input.page,
+    appVersion: input.appVersion,
+    reviewStatus: 'pending-human-review',
+    pipelineObserved: {
+      moduleCount: input.moduleCount,
+      creativeCount: input.creativeCount,
+      slotCount: input.slotCount,
+    },
+    evidence: {
+      viewportCount: input.acceptedSweepIndexes.length,
+      screenshotAttachments: input.acceptedSweepIndexes.map(
+        (index) => `${pageSlug}-sweep${index}-screenshot`,
+      ),
+      treeAttachments: input.acceptedSweepIndexes.map(
+        (index) => `${pageSlug}-sweep${index}-tree.json`,
+      ),
+    },
+  };
+}
 
 export interface CalibrationExpectedSlotV1 {
   slotId: string
@@ -90,7 +142,7 @@ function hasPairedEvidence(screenshots: string[], trees: string[]): boolean {
 }
 
 function sweepIndexFromFile(file: string): number | undefined {
-  const match = /(?:^|[-_])sweep[-_](\d+)/i.exec(file);
+  const match = /(?:^|[-_])sweep[-_]?(\d+)/i.exec(file);
   return match ? Number(match[1]) : undefined;
 }
 

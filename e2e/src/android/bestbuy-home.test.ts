@@ -1,6 +1,7 @@
 import { test, expect } from '@mywright/test';
 import type { ViewNode } from '@mywright/protocol';
 import { accessibleText, flattenTree } from '../lib/ad-placement.js';
+import { buildCalibrationCaptureManifest } from '../lib/ad-calibration.js';
 import { buildAdSweepReport } from '../lib/ad-sweep-report.js';
 import { buildAdSlotReport } from '../lib/ad-slot-report.js';
 import { HOME_SLOT_CATALOG } from '../lib/bestbuy-home-slot-catalog.js';
@@ -26,6 +27,7 @@ const HOME_MIN_FULL_PAGE_SWEEPS = 20;
 const HOME_LOADING_ATTEMPTS = 30;
 const HOME_TREE_READ_ATTEMPTS = 3;
 const HOME_TREE_RETRY_DELAY_MS = 1_000;
+const CALIBRATION_CAPTURE = process.env['BESTBUY_CALIBRATION_CAPTURE'] === '1';
 const TAB_BAR_ITEMS = [
   'bottomTabItem-Home',
   'bottomTabItem-Products',
@@ -84,6 +86,8 @@ test.describe('Best Buy Android home', () => {
       treeReadRetries: HOME_TREE_READ_ATTEMPTS,
       treeRetryDelayMs: HOME_TREE_RETRY_DELAY_MS,
       slotCatalog: HOME_SLOT_CATALOG,
+      attachEvery: CALIBRATION_CAPTURE,
+      attachEveryTree: CALIBRATION_CAPTURE,
     }, testInfo);
 
     const timestamp = new Date().toISOString();
@@ -106,6 +110,21 @@ test.describe('Best Buy Android home', () => {
       body: JSON.stringify(slotReport, null, 2),
       contentType: 'application/json',
     });
+    if (CALIBRATION_CAPTURE) {
+      const calibrationManifest = buildCalibrationCaptureManifest({
+        runId: reportMetadata.runId,
+        page: reportMetadata.page,
+        appVersion: BESTBUY_APP_VERSION,
+        acceptedSweepIndexes: result.acceptedSweepIndexes,
+        moduleCount: result.placements.length,
+        creativeCount: result.creativeCount,
+        slotCount: result.slots.length,
+      });
+      await testInfo.attach('bestbuy-home-calibration-capture-manifest.json', {
+        body: JSON.stringify(calibrationManifest, null, 2),
+        contentType: 'application/json',
+      });
+    }
 
     expect(isBestBuyHome(result.firstTree)).toBe(true);
     expect(result.sweepsPerformed).toBeGreaterThanOrEqual(HOME_MIN_FULL_PAGE_SWEEPS);

@@ -54,6 +54,7 @@ function sweepResult(endReason: SweepEndReason, finalTree: SweepResult['finalTre
     errors: [],
     retryCounts: { treeRead: 0, loading: 0 },
     lastSuccessfulSweep: 40,
+    acceptedSweepIndexes: Array.from({ length: 41 }, (_, index) => index),
   };
 }
 

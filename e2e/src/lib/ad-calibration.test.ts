@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
+  buildCalibrationCaptureManifest,
   validateCalibrationExpectedCounts,
   type CalibrationExpectedCountsV1,
 } from './ad-calibration.js';
@@ -83,4 +84,27 @@ test('rejects duplicate expected slot identities', () => {
   expect(validateCalibrationExpectedCounts(calibration)).toContain(
     'expected slot identities must be unique',
   );
+});
+
+test('builds a pending manifest from exact accepted sweep indexes', () => {
+  const manifest = buildCalibrationCaptureManifest({
+    runId: 'bestbuy-home-calibration-1',
+    page: 'Home',
+    appVersion: '26.6.11',
+    acceptedSweepIndexes: [0, 2],
+    moduleCount: 2,
+    creativeCount: 3,
+    slotCount: 2,
+  });
+
+  expect(manifest).toMatchObject({
+    schemaVersion: 1,
+    reviewStatus: 'pending-human-review',
+    pipelineObserved: { moduleCount: 2, creativeCount: 3, slotCount: 2 },
+    evidence: {
+      viewportCount: 2,
+      screenshotAttachments: ['home-sweep0-screenshot', 'home-sweep2-screenshot'],
+      treeAttachments: ['home-sweep0-tree.json', 'home-sweep2-tree.json'],
+    },
+  });
 });
