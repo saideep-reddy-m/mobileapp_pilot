@@ -1,4 +1,5 @@
 import type { Bounds } from '@mywright/protocol';
+import { horizontalOverlap } from './sweep-geometry.js';
 import type { AdSlotObservation, TrackedAdSlot } from './ad-slot.js';
 
 const MIN_HORIZONTAL_OVERLAP = 0.75;
@@ -91,10 +92,6 @@ function lastBounds(slot: TrackedAdSlot): Bounds {
   return slot.observations[slot.observations.length - 1]!.bounds;
 }
 
-function horizontalOverlap(left: Bounds, right: Bounds): number {
-  const overlap = Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x));
-  return overlap / Math.max(1, Math.min(left.width, right.width));
-}
 
 function compareObservations(left: AdSlotObservation, right: AdSlotObservation): number {
   return left.sweepIndex - right.sweepIndex ||

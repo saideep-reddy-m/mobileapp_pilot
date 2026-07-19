@@ -1,4 +1,5 @@
 import type { Bounds } from '@mywright/protocol';
+import { contains, horizontalOverlap, intersects, slug, unionBounds, unique } from './sweep-geometry.js';
 import type {
   AdEvidenceReason,
   AdFormat,
@@ -171,29 +172,9 @@ function placementConfidence(format: AdFormat, evidence: AdEvidenceReason[]): Pl
   return format === 'unknown' ? 'unknown-sponsored' : 'probable';
 }
 
-function unionBounds(bounds: Bounds[]): Bounds {
-  const minX = Math.min(...bounds.map((item) => item.x));
-  const minY = Math.min(...bounds.map((item) => item.y));
-  const maxX = Math.max(...bounds.map((item) => item.x + item.width));
-  const maxY = Math.max(...bounds.map((item) => item.y + item.height));
-  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
-}
 
-function contains(outer: Bounds, inner: Bounds): boolean {
-  return outer.x <= inner.x && outer.y <= inner.y &&
-    outer.x + outer.width >= inner.x + inner.width &&
-    outer.y + outer.height >= inner.y + inner.height;
-}
 
-function intersects(left: Bounds, right: Bounds): boolean {
-  return left.x < right.x + right.width && left.x + left.width > right.x &&
-    left.y < right.y + right.height && left.y + left.height > right.y;
-}
 
-function horizontalOverlap(left: Bounds, right: Bounds): number {
-  const overlap = Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x));
-  return overlap / Math.max(1, Math.min(left.width, right.width));
-}
 
 function disclosureGapAbove(disclosure: Bounds, candidate: Bounds): number {
   const disclosureBottom = disclosure.y + disclosure.height;
@@ -210,9 +191,6 @@ function union(parents: number[], left: number, right: number): void {
   parents[find(parents, right)] = find(parents, left);
 }
 
-function unique<T>(values: T[]): T[] {
-  return [...new Set(values)];
-}
 
 function isIdentifierText(value: string): boolean {
   return /(?:testid|resource-id)$/i.test(value) || /-TestID(?:-|$)/i.test(value);
@@ -226,6 +204,3 @@ function isString(value: string | null): value is string {
   return value !== null;
 }
 
-function slug(input: string): string {
-  return input.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}

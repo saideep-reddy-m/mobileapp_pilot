@@ -13,6 +13,7 @@ import {
   type AdSweepReportV1,
 } from './ad-sweep-report.js';
 import type { SweepResult } from './page-sweep.js';
+import { area, bestObservation, unique } from './sweep-geometry.js';
 
 export interface AdSlotReportSlotV1 {
   slotId: string
@@ -191,8 +192,7 @@ function reportObservedSlot(
     disclosureRequired: boolean
   },
 ): AdSlotReportSlotV1 {
-  const best = [...slot.observations].sort((left, right) =>
-    right.visibleFraction - left.visibleFraction || area(right.bounds) - area(left.bounds))[0];
+  const best = bestObservation(slot.observations);
   const disclosurePresent = slot.observations.some((observation) => observation.disclosurePresent);
   const reasons = slot.health === 'unknown' && slot.healthReasons.length === 0
     ? ['slot was observed but rendering health was not evaluated']
@@ -235,10 +235,4 @@ function unavailableAnalytics(template: AdSlotTemplate): AdSlotReportSlotV1['ana
   };
 }
 
-function area(bounds: Bounds): number {
-  return Math.max(0, bounds.width) * Math.max(0, bounds.height);
-}
 
-function unique<T>(values: T[]): T[] {
-  return [...new Set(values)];
-}

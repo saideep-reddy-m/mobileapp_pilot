@@ -6,6 +6,7 @@ import {
   type SweptPlacementModule,
 } from './page-sweep.js';
 import { flattenTree } from './ad-placement.js';
+import { bestObservation } from './sweep-geometry.js';
 
 export interface AdSweepReportMetadata {
   runId: string;
@@ -109,13 +110,14 @@ export function buildAdSweepReport(
 }
 
 function reportPlacement(placement: SweptPlacementModule): AdSweepReportPlacementV1 {
-  const bestObservation = placement.observations.reduce((best, observation) =>
-    observation.visibleFraction > best.visibleFraction ? observation : best,
-  placement.observations[0] ?? {
+  // Shared selection: most visible, largest as tie-break. The old local reduce
+  // kept the first max and could name a different rectangle than the slot
+  // report and health check described for the same placement.
+  const best = bestObservation(placement.observations) ?? {
     sweepIndex: placement.firstSweepIndex,
     bounds: placement.bounds,
     visibleFraction: 0,
-  });
+  };
 
   return {
     moduleId: placement.moduleId,
@@ -124,8 +126,8 @@ function reportPlacement(placement: SweptPlacementModule): AdSweepReportPlacemen
     confidence: placement.confidence,
     disclosurePresent: placement.disclosurePresent,
     runtime: {
-      bestBounds: bestObservation.bounds,
-      maximumVisibleFraction: bestObservation.visibleFraction,
+      bestBounds: best.bounds,
+      maximumVisibleFraction: best.visibleFraction,
     },
     firstSweepIndex: placement.firstSweepIndex,
     lastSweepIndex: placement.lastSweepIndex,

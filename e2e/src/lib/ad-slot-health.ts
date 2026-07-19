@@ -1,5 +1,6 @@
 import type { Bounds } from '@mywright/protocol';
 import type { ImageHealth } from '@mywright/core';
+import { area, bestObservation, overlapFraction } from './sweep-geometry.js';
 import type { AdSlotTemplate, SlotHealthStatus, TrackedAdSlot } from './ad-slot.js';
 
 export const SLOT_HEALTH_THRESHOLDS = {
@@ -26,10 +27,8 @@ export function evaluateAdSlotHealth(
   template: AdSlotTemplate,
   options: SlotHealthOptions,
 ): SlotHealthEvaluation {
-  const bestObservation = [...slot.observations].sort((left, right) =>
-    right.visibleFraction - left.visibleFraction ||
-    area(right.bounds) - area(left.bounds))[0];
-  const bestBounds = bestObservation?.bounds ?? { x: 0, y: 0, width: 0, height: 0 };
+  const best = bestObservation(slot.observations);
+  const bestBounds = best?.bounds ?? { x: 0, y: 0, width: 0, height: 0 };
   const reasons: string[] = [];
   const statuses: SlotHealthStatus[] = [];
 
@@ -46,13 +45,13 @@ export function evaluateAdSlotHealth(
     reasons.push('slot crop has insufficient pixel variation');
   }
 
-  const overlappingPeer = findOverlappingPeer(slot, bestObservation?.sweepIndex, bestBounds, options.peerSlots ?? []);
+  const overlappingPeer = findOverlappingPeer(slot, best?.sweepIndex, bestBounds, options.peerSlots ?? []);
   if (overlappingPeer) {
     statuses.push('overlapped');
     reasons.push(`slot materially overlaps ${overlappingPeer}`);
   }
 
-  if (isClipped(bestBounds, bestObservation?.visibleFraction ?? 0, options.viewport)) {
+  if (isClipped(bestBounds, best?.visibleFraction ?? 0, options.viewport)) {
     statuses.push('clipped');
     reasons.push('slot bounds extend outside the viewport');
   }
@@ -116,12 +115,4 @@ function hasIncorrectAspectRatio(
   return Math.abs(actualRatio - expectedRatio) / expectedRatio > SLOT_HEALTH_THRESHOLDS.maxAspectRatioError;
 }
 
-function overlapFraction(left: Bounds, right: Bounds): number {
-  const width = Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x));
-  const height = Math.max(0, Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y));
-  return width * height / Math.max(1, Math.min(area(left), area(right)));
-}
 
-function area(bounds: Bounds): number {
-  return Math.max(0, bounds.width) * Math.max(0, bounds.height);
-}
