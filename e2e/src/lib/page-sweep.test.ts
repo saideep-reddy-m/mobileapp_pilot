@@ -452,6 +452,88 @@ test('sweepPage returns and attaches creative-independent slot tracks', async ()
   expect(testInfo.attachments.map((attachment) => attachment.name)).toContain('home-slots.json');
 });
 
+test('sweepPage assigns explicit indexed identity from a wildcard catalog selector', async () => {
+  const indexedCatalog = [{
+    ...HOME_SLOT_CATALOG[0]!,
+    page: 'plp',
+    logicalName: 'sponsored-product',
+    referenceInstance: 1,
+    structuralSelectors: ['PromoPLPProductListItem-TestID-*'],
+  }] as const;
+  const first = node({
+    identifier: 'PromoPLPProductListItem-TestID-0',
+    bounds: { x: 20, y: 700, width: 680, height: 100 },
+  });
+  const second = node({
+    identifier: 'PromoPLPProductListItem-TestID-1',
+    bounds: { x: 20, y: 900, width: 680, height: 100 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[first, second], [footerNode()]]),
+    screenSize: async () => screenSize,
+    pageName: 'PLP',
+    slotCatalog: indexedCatalog,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations.map((item) => ({
+    structuralIdentifier: item.structuralIdentifier,
+    identityTier: (item as typeof item & { identityTier?: string }).identityTier,
+    identityKey: (item as typeof item & { identityKey?: string }).identityKey,
+  }))).toEqual([
+    {
+      structuralIdentifier: 'PromoPLPProductListItem-TestID-0',
+      identityTier: 'indexed',
+      identityKey: 'PromoPLPProductListItem-TestID-0',
+    },
+    {
+      structuralIdentifier: 'PromoPLPProductListItem-TestID-1',
+      identityTier: 'indexed',
+      identityKey: 'PromoPLPProductListItem-TestID-1',
+    },
+  ]);
+});
+
+test('sweepPage assigns named identity to a singleton catalog slot', async () => {
+  const namedCatalog = [{
+    ...HOME_SLOT_CATALOG[4]!,
+    page: 'pdp',
+    logicalName: 'sponsored-trench',
+    structuralSelectors: ['Sponsored-PDP-Trench-TestID'],
+    identityStrategy: 'named',
+  }] as const;
+  const namedSlot = (y: number) => node({
+    identifier: 'Sponsored-PDP-Trench-TestID',
+    bounds: { x: 0, y, width: 720, height: 300 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([
+      [namedSlot(900)],
+      [node({ identifier: 'organic-gap-1' })],
+      [node({ identifier: 'organic-gap-2' })],
+      [namedSlot(400)],
+      [footerNode()],
+    ]),
+    screenSize: async () => screenSize,
+    pageName: 'PDP',
+    slotCatalog: namedCatalog,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slots).toHaveLength(1);
+  expect(result.slots[0]).toMatchObject({
+    slotId: 'pdp:named:Sponsored-PDP-Trench-TestID',
+    identityTier: 'named',
+    identityKey: 'Sponsored-PDP-Trench-TestID',
+    firstSweepIndex: 0,
+    lastSweepIndex: 3,
+  });
+});
+
 test('sweepPage classifies display slots from density-normalized dimensions', async () => {
   const marquee = node({
     identifier: 'Generic-Custom-AdBanner-Component-TestID',
@@ -550,7 +632,7 @@ test('sweepPage marks viewport-edge observations as unclassified fragments', asy
 test('sweepPage marks post-scroll records clipped by the app content band as fragments', async () => {
   const topFragment = node({
     identifier: 'Generic-Custom-AdBanner-Component-TestID',
-    bounds: { x: 80, y: 336, width: 560, height: 78 },
+    bounds: { x: 80, y: 320, width: 560, height: 78 },
   });
   const bottomFragment = node({
     identifier: 'Generic-Custom-AdBanner-Component-TestID',
@@ -577,6 +659,80 @@ test('sweepPage marks post-scroll records clipped by the app content band as fra
   expect(result.slotObservations.map((observation) => observation.classification)).toEqual([
     'unclassified',
     'unclassified',
+  ]);
+});
+
+test('sweepPage resolves the content viewport from live fixed chrome boundaries', async () => {
+  const topChrome = node({
+    identifier: 'Utility-Nav-Background-View-TestID',
+    bounds: { x: 0, y: 385, width: 1080, height: 112 },
+  });
+  const bottomChrome = node({
+    identifier: 'bottomTabItem-Home',
+    bounds: { x: 0, y: 2209, width: 180, height: 128 },
+  });
+  const leaderboard = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 105, y: 503, width: 870, height: 304 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([
+      [topChrome, bottomChrome, node({ identifier: 'first-content' })],
+      [topChrome, bottomChrome, leaderboard],
+      [footerNode()],
+    ]),
+    screenSize: async () => ({ width: 1080, height: 2400, scale: 1 }),
+    slotMeasurementScale: 2.625,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    contentViewport: {
+      topFraction: 0.26,
+      bottomFraction: 0.885,
+      topBoundaryIdentifiers: ['Utility-Nav-Background-View-TestID'],
+      bottomBoundaryIdentifiers: ['bottomTabItem-Home'],
+    },
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations).toEqual([
+    expect.objectContaining({
+      fragment: false,
+      logicalName: 'leaderboard',
+      template: 'leaderboard_320x100',
+      classification: 'measured',
+    }),
+  ]);
+});
+
+test('sweepPage classifies responsive Pixel panel and leaderboard dimensions', async () => {
+  const panel = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 105, y: 700, width: 870, height: 757 },
+  });
+  const leaderboard = node({
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    bounds: { x: 105, y: 1700, width: 870, height: 304 },
+  });
+
+  const result = await sweepPage({
+    screen: new FakeScreen([[panel, leaderboard], [footerNode()]]),
+    screenSize: async () => ({ width: 1080, height: 2400, scale: 1 }),
+    slotMeasurementScale: 2.625,
+    pageName: 'Home',
+    slotCatalog: HOME_SLOT_CATALOG,
+    footerSentinels: ['Unified-Footer'],
+    settleMs: 0,
+  }, new FakeTestInfo());
+
+  expect(result.slotObservations.map(({ logicalName, template, classification }) => ({
+    logicalName,
+    template,
+    classification,
+  }))).toEqual([
+    { logicalName: 'panel', template: 'panel_300x250', classification: 'measured' },
+    { logicalName: 'leaderboard', template: 'leaderboard_320x100', classification: 'measured' },
   ]);
 });
 
@@ -619,7 +775,7 @@ test('sweepPage recognizes the live sponsored product-grid structure as a slot',
   ]);
 });
 
-test('sweepPage structurally classifies a clipped sponsored module', async () => {
+test('sweepPage never classifies a clipped sponsored module', async () => {
   const sponsoredLayout = node({
     identifier: 'Sponsored-Layout-Container-TestID',
     bounds: { x: 0, y: 762, width: 720, height: 372 },
@@ -636,11 +792,12 @@ test('sweepPage structurally classifies a clipped sponsored module', async () =>
   }, new FakeTestInfo());
 
   expect(result.slotObservations[0]).toMatchObject({
-    logicalName: 'sponsored-products',
-    template: 'sponsored_product_module',
-    classification: 'structural',
+    logicalName: 'unclassified',
+    template: 'unknown',
+    classification: 'unclassified',
     fragment: true,
   });
+  expect(result.slots).toEqual([]);
 });
 
 test('sweepPage evaluates and attaches the best visible slot crop', async () => {

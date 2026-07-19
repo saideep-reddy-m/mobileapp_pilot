@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { HOME_SLOT_CATALOG } from './bestbuy-home-slot-catalog.js';
-import type { AnalyticsStatus, TrackedAdSlot } from './ad-slot.js';
+import type { AdSlotTemplate, AnalyticsStatus, TrackedAdSlot } from './ad-slot.js';
 import { buildAdSlotReport } from './ad-slot-report.js';
 import type { SweepEndReason, SweepResult } from './page-sweep.js';
 
@@ -31,7 +31,11 @@ function trackedSlot(index: number): TrackedAdSlot {
         : { x: 20, y: 200, width: 320, height: 420 },
       visibleFraction: 1,
       disclosurePresent: true,
-      evidence: [`home-sweep-${index + 3}.png`, `home-tree-sweep-${index + 3}.json`],
+      evidence: [
+        `home-sweep-${index + 3}.png`,
+        `home-tree-sweep-${index + 3}.json`,
+        `home-slot-${index + 1}-crop.png`,
+      ],
     }],
     health: 'rendered',
     healthReasons: [],
@@ -76,7 +80,7 @@ test('buildAdSlotReport separates expected, observed, raw, creative, and observa
   const report = buildAdSlotReport(sweepResult('no-scroll-progress'), HOME_SLOT_CATALOG, metadata);
 
   expect(report).toMatchObject({
-    schemaVersion: 1,
+    schemaVersion: 2,
     runId: 'bestbuy-home-slot-run-1',
     page: 'Home',
     counts: {
@@ -114,13 +118,18 @@ test('reports design, runtime, disclosure, analytics, and evidence for every exp
       lastSweepIndex: 5,
     },
     health: { status: 'rendered', reasons: [], conclusionCertified: true },
+    confidence: 'measured',
     disclosure: { required: true, present: true, passed: true },
     analytics: {
       impression: { event: 'ad_impression', status: 'not-observable' },
       click: { event: 'ad_click', status: 'not-observable' },
     },
   });
-  expect(panel?.evidence).toEqual(['home-sweep-4.png', 'home-tree-sweep-4.json']);
+  expect(panel?.evidence).toEqual([
+    'home-sweep-4.png',
+    'home-tree-sweep-4.json',
+    'home-slot-2-crop.png',
+  ]);
 
   const analyticsStatuses = report.slots.flatMap((slot) => [
     slot.analytics.impression.status,
@@ -173,6 +182,7 @@ test('certifies a missing expected slot only after a complete sweep', () => {
       conclusionCertified: true,
       reasons: ['expected slot was not observed during a complete page sweep'],
     },
+    confidence: 'measured',
     disclosure: { required: true, present: false, passed: false },
   });
 });
@@ -194,6 +204,133 @@ test('keeps an absent slot unknown when the sweep is incomplete', () => {
       conclusionCertified: false,
       reasons: ['page sweep was incomplete; slot absence is not certified'],
     },
+    confidence: 'unknown',
     disclosure: { required: true, present: null, passed: null },
   });
+});
+
+test('does not certify an observed slot when the page sweep is incomplete', () => {
+  const report = buildAdSlotReport(sweepResult('max-sweeps', [trackedSlot(0)]), HOME_SLOT_CATALOG, metadata);
+  const marquee = report.slots.find((slot) => slot.slotId === 'home:marquee:1');
+
+  expect(marquee).toMatchObject({
+    observed: true,
+    confidence: 'inferred',
+    health: {
+      status: 'rendered',
+      conclusionCertified: false,
+      reasons: ['page sweep was incomplete; observed slot conclusion is not certified'],
+    },
+  });
+});
+
+test('reports structural classification as inferred even after a complete sweep', () => {
+  const slot = trackedSlot(4);
+  slot.observations = slot.observations.map((observation) => ({
+    ...observation,
+    classification: 'structural',
+  }));
+
+  const report = buildAdSlotReport(sweepResult('no-scroll-progress', [slot]), HOME_SLOT_CATALOG, metadata);
+  const sponsoredProducts = report.slots.find((candidate) => candidate.slotId === 'home:sponsored-products:1');
+
+  expect(sponsoredProducts).toMatchObject({
+    observed: true,
+    confidence: 'inferred',
+    health: {
+      conclusionCertified: false,
+      reasons: ['slot template was inferred from structural evidence'],
+    },
+  });
+});
+
+test('does not certify measured geometry without crop evidence', () => {
+  const slot = trackedSlot(0);
+  slot.observations = slot.observations.map((observation) => ({
+    ...observation,
+    evidence: observation.evidence.filter((item) => !item.endsWith('-crop.png')),
+  }));
+
+  const report = buildAdSlotReport(sweepResult('no-scroll-progress', [slot]), HOME_SLOT_CATALOG, metadata);
+  const marquee = report.slots.find((candidate) => candidate.slotId === 'home:marquee:1');
+
+  expect(marquee).toMatchObject({
+    confidence: 'inferred',
+    health: {
+      conclusionCertified: false,
+      reasons: ['slot crop evidence was not captured'],
+    },
+  });
+});
+
+test('reports an observed slot with unevaluated health as unknown', () => {
+  const slot = trackedSlot(0);
+  slot.health = 'unknown';
+  slot.healthReasons = ['no slot crop was available for pixel analysis'];
+
+  const report = buildAdSlotReport(sweepResult('no-scroll-progress', [slot]), HOME_SLOT_CATALOG, metadata);
+  const marquee = report.slots.find((candidate) => candidate.slotId === 'home:marquee:1');
+
+  expect(marquee).toMatchObject({
+    confidence: 'unknown',
+    health: {
+      conclusionCertified: false,
+      reasons: ['no slot crop was available for pixel analysis'],
+    },
+  });
+});
+
+test('maps named and indexed runtime slots to catalog entries by identity', () => {
+  const catalog = [
+    {
+      ...HOME_SLOT_CATALOG[1]!,
+      page: 'plp',
+      logicalName: 'sponsored-tile',
+      structuralSelectors: ['PromoPLPProductListItem-TestID-0'],
+      provenance: 'design:index-0',
+    },
+    {
+      ...HOME_SLOT_CATALOG[1]!,
+      page: 'plp',
+      logicalName: 'sponsored-tile',
+      structuralSelectors: ['PromoPLPProductListItem-TestID-1'],
+      provenance: 'design:index-1',
+    },
+  ] satisfies readonly AdSlotTemplate[];
+  const runtimeSlots = [1, 0].map((index): TrackedAdSlot => ({
+    ...trackedSlot(1),
+    page: 'plp',
+    logicalName: 'sponsored-tile',
+    identityTier: 'indexed',
+    identityKey: `PromoPLPProductListItem-TestID-${index}`,
+    structuralIdentifier: `PromoPLPProductListItem-TestID-${index}`,
+    slotId: `plp:indexed:PromoPLPProductListItem-TestID-${index}`,
+    observations: [{
+      ...trackedSlot(1).observations[0]!,
+      page: 'plp',
+      logicalName: 'sponsored-tile',
+      identityTier: 'indexed',
+      identityKey: `PromoPLPProductListItem-TestID-${index}`,
+      structuralIdentifier: `PromoPLPProductListItem-TestID-${index}`,
+    }],
+  }));
+
+  const report = buildAdSlotReport(sweepResult('no-scroll-progress', runtimeSlots), catalog, {
+    ...metadata,
+    page: 'plp',
+  });
+
+  expect(report.slots.map((slot) => ({
+    runtimeSlotId: slot.runtimeSlotId,
+    provenance: slot.design.provenance,
+  }))).toEqual([
+    {
+      runtimeSlotId: 'plp:indexed:PromoPLPProductListItem-TestID-0',
+      provenance: 'design:index-0',
+    },
+    {
+      runtimeSlotId: 'plp:indexed:PromoPLPProductListItem-TestID-1',
+      provenance: 'design:index-1',
+    },
+  ]);
 });

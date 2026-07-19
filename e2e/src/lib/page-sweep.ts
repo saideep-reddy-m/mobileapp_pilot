@@ -12,7 +12,14 @@ import {
   type AdCreative,
   type AdPlacementModule,
 } from './ad-placement-group.js';
-import type { AdSlotObservation, AdSlotTemplate, TrackedAdSlot } from './ad-slot.js';
+import {
+  matchesSlotSelector,
+  matchesTrackedSlotTemplate,
+  resolveSlotIdentity,
+  type AdSlotObservation,
+  type AdSlotTemplate,
+  type TrackedAdSlot,
+} from './ad-slot.js';
 import { evaluateAdSlotHealth } from './ad-slot-health.js';
 import { trackAdSlots } from './ad-slot-tracker.js';
 import {
@@ -52,6 +59,8 @@ export interface SweepOptions {
   contentViewport?: {
     topFraction: number
     bottomFraction: number
+    topBoundaryIdentifiers?: readonly string[]
+    bottomBoundaryIdentifiers?: readonly string[]
   }
 }
 
@@ -118,6 +127,7 @@ const NO_SCROLL_PROGRESS_LIMIT = 2;
 const SCROLL_PROGRESS_TOLERANCE_PX = 2;
 const CONTENT_EDGE_TOLERANCE_PX = 8;
 const DISPLAY_SLOT_HEIGHT_TOLERANCE = 12;
+const DISPLAY_SLOT_HEIGHT_TOLERANCE_FRACTION = 0.2;
 const DISPLAY_SLOT_WIDTH_TOLERANCE_FRACTION = 0.2;
 
 export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 'attach'>): Promise<SweepResult> {
@@ -128,7 +138,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
   const loadingAttempts = Math.max(1, options.loadingRetries ?? DEFAULT_LOADING_ATTEMPTS);
   const treeRetryDelayMs = options.treeRetryDelayMs ?? DEFAULT_TREE_RETRY_DELAY_MS;
   const size = await options.screenSize();
-  const contentViewport = resolveContentViewport(size, options.contentViewport);
+  let contentViewport = resolveContentViewport(size, options.contentViewport);
   const swipeOptions: SwipeOptions = {
     distance: Math.round((contentViewport.bottom - contentViewport.top) * (1 - overlapFraction)),
     startX: Math.round(size.width / 2),
@@ -190,6 +200,10 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     }
 
     const tree = readResult.tree;
+    contentViewport = resolveContentViewport(size, options.contentViewport, tree);
+    swipeOptions.distance = Math.round(
+      (contentViewport.bottom - contentViewport.top) * (1 - overlapFraction),
+    );
     consecutiveUnavailableSweeps = 0;
     if (sweepsPerformed === 0) {
       firstTree = tree;
@@ -357,10 +371,7 @@ async function evaluateTrackedSlots(
   errors: string[],
 ): Promise<void> {
   for (const slot of slots) {
-    const template = catalog.find((candidate) =>
-      candidate.page === slot.page &&
-      candidate.logicalName === slot.logicalName &&
-      candidate.template === slot.template);
+    const template = catalog.find((candidate) => matchesTrackedSlotTemplate(slot, candidate));
     if (!template) continue;
 
     const best = bestObservation(slot.observations);
@@ -405,18 +416,22 @@ function toSlotObservations(
 
   for (const record of records) {
     const structuralIdentifier = record.source.identifier ?? record.source.resourceId ?? record.label;
-    const candidates = catalog.filter((slot) => slot.structuralSelectors.includes(structuralIdentifier));
+    const candidates = catalog.filter((slot) => slot.structuralSelectors.some((selector) =>
+      matchesSlotSelector(structuralIdentifier, selector)));
     if (candidates.length === 0) continue;
 
     const fragment = isClippedSlotObservation(record.bounds, size, sweepIndex, contentViewport);
     const selection = classifyTemplate(record, candidates, measurementScale, fragment);
     const catalogPage = candidates[0]!.page;
+    const identity = resolveSlotIdentity(candidates, structuralIdentifier);
     observations.push({
       page: selection.template?.page ?? catalogPage,
       logicalName: selection.template?.logicalName ?? 'unclassified',
       template: selection.template?.template ?? 'unknown',
       classification: selection.classification,
       structuralIdentifier,
+      identityTier: identity.tier,
+      identityKey: identity.key,
       horizontalBand: horizontalBand(record.bounds, size.width),
       fragment,
       sweepIndex,
@@ -438,7 +453,9 @@ function isClippedSlotObservation(
 ): boolean {
   if (touchesVerticalEdge(bounds, size.height)) return true;
 
-  const touchesContentTop = bounds.y <= contentViewport.top + CONTENT_EDGE_TOLERANCE_PX;
+  // A banner can legitimately begin immediately below fixed header chrome.
+  // Only a top edge that enters the covered region is a clipped continuation.
+  const touchesContentTop = bounds.y < contentViewport.top;
   const touchesContentBottom = bounds.y + bounds.height >=
     contentViewport.bottom - CONTENT_EDGE_TOLERANCE_PX;
 
@@ -457,8 +474,8 @@ function classifyTemplate(
   const structural = uniqueCandidates.length === 1 && uniqueCandidates[0]?.expectedSize === null
     ? uniqueCandidates[0]
     : undefined;
-  if (structural) return { template: structural, classification: 'structural' };
   if (fragment) return { classification: 'unclassified' };
+  if (structural) return { template: structural, classification: 'structural' };
 
   const normalized = normalizeBounds(record.bounds, scale);
   const measured = uniqueCandidates
@@ -472,7 +489,10 @@ function classifyTemplate(
     .filter(({ candidate }) =>
       Math.abs(normalized.width - candidate.expectedSize!.width) <=
         candidate.expectedSize!.width * DISPLAY_SLOT_WIDTH_TOLERANCE_FRACTION &&
-      Math.abs(normalized.height - candidate.expectedSize!.height) <= DISPLAY_SLOT_HEIGHT_TOLERANCE)
+      Math.abs(normalized.height - candidate.expectedSize!.height) <= Math.max(
+        DISPLAY_SLOT_HEIGHT_TOLERANCE,
+        candidate.expectedSize!.height * DISPLAY_SLOT_HEIGHT_TOLERANCE_FRACTION,
+      ))
     .sort((left, right) => left.distance - right.distance)[0]?.candidate;
   if (measured) return { template: measured, classification: 'measured' };
 
@@ -799,13 +819,32 @@ function contentAnchorPositions(tree: ViewNode[], viewport: VerticalViewport): M
 function resolveContentViewport(
   size: ScreenSize,
   configured: SweepOptions['contentViewport'],
+  tree: ViewNode[] = [],
 ): VerticalViewport {
   const topFraction = Math.max(0, Math.min(1, configured?.topFraction ?? 0));
   const bottomFraction = Math.max(topFraction, Math.min(1, configured?.bottomFraction ?? 1));
-  return {
+  const fallback = {
     top: size.height * topFraction,
     bottom: size.height * bottomFraction,
   };
+  const nodes = flattenTree(tree).filter((node) => node.isVisible);
+  const topBoundaries = nodes.filter((node) =>
+    matchesIdentifier(node, configured?.topBoundaryIdentifiers ?? []));
+  const bottomBoundaries = nodes.filter((node) =>
+    matchesIdentifier(node, configured?.bottomBoundaryIdentifiers ?? []));
+  const top = topBoundaries.length > 0
+    ? Math.max(...topBoundaries.map((node) => node.bounds.y + node.bounds.height))
+    : fallback.top;
+  const bottom = bottomBoundaries.length > 0
+    ? Math.min(...bottomBoundaries.map((node) => node.bounds.y))
+    : fallback.bottom;
+
+  return top < bottom ? { top, bottom } : fallback;
+}
+
+function matchesIdentifier(node: ViewNode, identifiers: readonly string[]): boolean {
+  const identifier = node.identifier ?? node.resourceId;
+  return typeof identifier === 'string' && identifiers.includes(identifier);
 }
 
 function hasNoScrollProgress(previous: Map<string, number[]>, current: Map<string, number[]>): boolean {

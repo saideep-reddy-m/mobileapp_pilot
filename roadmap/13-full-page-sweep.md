@@ -4,13 +4,14 @@
 > slot pipeline, evidence-gated canary (54 viewports, stable-tree end), and paired
 > calibration evidence. The helper now sizes swipes from the scrollable content
 > band, supports offline full-capture replay, and excludes fixed tabs from scroll
-> progress. Candidate run counts are 8 modules / 15 creatives / 8 slots.
-> ✅ §13.9's identity/geometry redesign is implemented and unit/corpus-green:
-> density-normalized classification, fragment handling, structural slot identity,
-> gap-tolerant one-to-one matching, shared geometry, and catalog-owned display
-> sizes. ⚠️ Counts are not decision-grade until ch. 14 step 2 approves and commits
-> the human-counted Home baseline; one clipped-only panel is still `unknown`. Do
-> not build PLP before that acceptance.
+> progress. Final step-1 runs observed 8 modules / 14 creatives / 7 slots on
+> the emulator and 10 modules / 14 creatives / 8 slots on Pixel.
+> ✅ §13.9's identity/geometry redesign is implemented, unit-green, and verified
+> on emulator + Pixel: indexed testIDs are Tier 1 identities, named singleton IDs
+> are Tier 2, and only generic structural IDs use Tier 3 geometry. Density-normalized
+> classification, fragment handling, gap matching, and shared geometry remain in
+> place. ⚠️ Counts are not decision-grade until ch. 14 step 2 commits separate
+> human-counted emulator and Pixel replay baselines; those corpora do not exist yet.
 
 **Status: HOME PIPELINE VERIFIED AND SKILL PROMOTED — PLP next.** Everything
 here derives from live runs against `com.bestbuy.android` v26.6.11 on the
@@ -199,7 +200,7 @@ validation remains pending; PLP is still the next page-sweep consumer.
 - No stale `.js` siblings under `e2e/src` after the build (`find e2e/src -name '*.js'`
   → empty).
 
-## 13.9 Slot-identity redesign (IMPLEMENTED — live calibration pending)
+## 13.9 Slot-identity redesign (IMPLEMENTED — cross-device verified)
 
 A 24-commit review (13 confirmed findings) showed the slot pipeline's remaining
 defects share one root cause: **slot identity is derived from per-sweep geometry,
@@ -217,15 +218,18 @@ model once instead of patching each symptom:
    always ~1 and the `clipped` health status is dead code). An observation whose
    bounds touch the viewport top/bottom edge is a *fragment*: match it to an
    existing slot by structural identifier + horizontal band, never by measured
-   template, and drop the `clipped` health branch in favor of edge-touch detection.
-   Structure-only sponsored modules remain classifiable while clipped because their
-   template does not depend on geometry.
-3. **Slot identity = structural identifier + page position band, not template.**
-   The template-equality continuity rule (`ad-slot-tracker.ts`) is what mints
-   phantom slots when the ratio fallback flips template between sweeps
-   (corpus: same AdBanner → panel/marquee/leaderboard in sweeps 6-8). Template
-   becomes a *property* of the slot (chosen from its best unclipped observation),
-   not its identity.
+   or structural template, and drop the `clipped` health branch in favor of
+   edge-touch detection. An unmatched fragment is evidence only and cannot mint a
+   runtime slot.
+3. **Use the strongest available identity.** Tier 1 is the full explicit indexed
+   testID (`PromoPLPProductListItem-TestID-0`); Tier 2 is an explicitly configured
+   named singleton. The original `Sponsored-PDP-Trench-TestID` was a design-time
+   placeholder; 2026-07-18 live Android evidence exposes the PDP recommendation as
+   `SponsoredSpotlight-Container-TestID` with child
+   `SponsoredSpotlight-Product-Container-TestID`. Tier 3 is structural identifier
+   + horizontal band + encounter ordinal for generic Home AdBanner nodes. Tiers 1
+   and 2 never consult geometry or sweep gaps. Template remains a property chosen
+   from the best unclipped observation, never part of identity.
 4. **Tolerate observation gaps.** Continuity currently requires strictly
    consecutive sweeps; allow a configurable gap (≥2 sweeps) so a one-dump dropout
    doesn't mint a new `encounterOrdinal` and misbind catalog `referenceInstance`.
@@ -252,8 +256,14 @@ assertions (observed slots > 0, no silent screenshot failures), transient
 tree-outage tolerance (one skipped, two consecutive abort), shared loading
 heuristic between sweep and reports.
 
-Implementation completed 2026-07-16 on `fix/slot-identity-geometry`. The focused
-library suite has 75 passing tests, including a synthetic five-slot corpus replay;
-the full repository suite has 559 passing tests and one hardware integration skip.
-This closes the code redesign, not measurement acceptance: ch. 14 §14.2/§14.7 step
-2 must still compare a retained run against a human-authored placement inventory.
+Implementation completed 2026-07-17 on `fix/slot-identity-geometry`. The focused
+ad-pipeline suite has 92 passing tests, including all three identity tiers and the
+synthetic Home corpus; the full repository suite has 559 passing tests and one
+hardware integration skip. Live emulator run `bestbuy-home-20260717210050872`
+completed 54 viewports with seven complete-observation-backed slots; Pixel run
+`bestbuy-home-20260717210341213` completed 33 with eight. Both ended via
+`stable-tree`; neither minted fragment-only ordinals. Screenshot review
+confirmed that repeated rewards creative can appear in separate page slots, so a
+hard-coded five-slot live assertion would undercount. This closes the code redesign,
+not measurement acceptance: ch. 14 §14.2 must commit per-run human inventories and
+replayable emulator/Pixel corpora.

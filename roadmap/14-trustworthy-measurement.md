@@ -1,13 +1,22 @@
 # 14 — Trustworthy Measurement
 
-> **Build status (2026-07-17):** 🔶 In progress. ✅ §14.7 step 1 is implemented.
-> 🔶 Step 2 infrastructure is now built and live-verified: provenance validation,
-> paired screenshot/tree capture, full-capture replay mode, density override,
-> content-viewport swipe geometry, and structural/product-grid coverage. Live run
-> `bestbuy-home-20260717003950207` completed 54 viewports via `stable-tree` and the
-> pipeline observed 8 modules / 15 creatives / 8 slots. ⚠️ Those are candidate
-> counts, not decision-grade truth: human review and committed `expected-counts.json`
-> are still missing, and one clipped-only display panel remains unclassified.
+> **Build status (2026-07-17):** 🔶 In progress. ✅ §14.7 step 1 is complete and
+> cross-device verified. Identity now prefers indexed testID, then named singleton,
+> then structural ID + horizontal band; only the structural fallback uses geometry.
+> Emulator run `bestbuy-home-20260717210050872` completed 54 viewports with seven
+> complete-observation-backed slots; Pixel run `bestbuy-home-20260717210341213`
+> completed 33 with eight. Both ended via `stable-tree`, and fragment-only ordinals
+> no longer contribute to either count. ⚠️ A fixed
+> five-slot assertion is invalid for the dynamic live feed: screenshots show the
+> same rewards creative in two separate locations. Step 2 still needs human-counted,
+> committed emulator and Pixel replay corpora before counts are decision-grade.
+> Edge fragments are now unclassified evidence and can only attach to a slot that
+> has at least one complete observation; they cannot increase the slot count.
+> ✅ §14.3 report v2 is unit-green as of 2026-07-18. Every slot now reports
+> `measured`, `inferred`, or `unknown`; only a complete sweep plus an unclipped
+> measured observation, crop evidence, and evaluated health can certify an observed
+> conclusion. Android live validation is scheduled for 2026-07-19; do not call the
+> migration live-green until that result is recorded.
 
 
 **Status: BUILD SPEC — sequenced and ready.** The 2026-07-16 review of the slot
@@ -85,6 +94,30 @@ certified. Rules:
 
 Effort ~1 day, mostly report schema + the certification gate conditions.
 
+### Why v1 was replaced (2026-07-18)
+
+Report v1 certified every observed slot whose health was not `unknown`. That was
+too weak: an incomplete sweep, a structurally inferred template, or a result with
+no crop artifact could still be marked `conclusionCertified: true`. The number
+could be plausible while its evidence chain was incomplete, and consumers had no
+field that distinguished direct measurement from fallback inference.
+
+The report is therefore a strict v2 rather than an additive v1 change. Silently
+adding confidence to v1 would allow stale consumers to continue applying the old
+certification meaning. In v2:
+
+- `measured` is the only confidence that may be certified;
+- `inferred` means the slot was observed but the complete measurement chain is
+  missing;
+- `unknown` means health or absence cannot be established;
+- incomplete sweeps never certify observed or absent conclusions;
+- analytics remains `not-observable` and does not borrow confidence from visual
+  evidence.
+
+Unit acceptance is green (10 focused report tests). Live acceptance remains open
+until the 2026-07-19 Android Home run produces `bestbuy-home-slot-health-v2.json`
+and confirms that no `inferred` or `unknown` slot is certified.
+
 ## 14.4 Self-checking invariants
 
 The pipeline validates its own output before emitting; violation → the report is
@@ -131,7 +164,8 @@ Effort ~½ day; can trail the others.
 |---|---|---|---|---|
 | 1 | ✅ Complete | Identity model + geometry consolidation (13.9) | ~2 days | everything below |
 | 2 | 🔶 In progress | Harness + paired Home capture built; human count and committed replay baseline pending | ~½ day | CI coverage of measurement logic |
-| 3 | ⬜ Not started | Uncertainty semantics + invariants (report v2) | ~1 day | defensible reports |
+| 3 | ✅ Unit complete; live pending | Uncertainty semantics (report v2) | ~½ day | honest slot conclusions |
+| 3a | ⬜ Not started | Self-checking invariants (14.4) | ~½ day | internally consistent reports |
 | 4 | ⬜ Not started | Skills runtime trio | ~1 day | milestone 5 recording |
 | 5 | ⬜ Not started | Reproducibility gate | ~½ day | degradation detection |
 | 6 | ⬜ Not started | PLP — on a calibrated foundation | per ch. 13 | milestone 1 completion |
