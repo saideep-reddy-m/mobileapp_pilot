@@ -1,6 +1,6 @@
-// this is a skeleton test for mywright (see https://github.com/mobile-next/mywright/blob/main/README.md)
+// This is a skeleton test for Mywright.
 // for documentation see: https://mywright.dev/docs/
-// for agent skill see: https://github.com/mobile-next/mywright-skill
+// Repository: https://github.com/AADHIIII/mobileapp_pilot
 import { test, expect } from '@mywright/test';
 
 test('app launches and shows home screen', async ({ screen, device }) => {

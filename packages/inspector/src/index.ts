@@ -30,7 +30,7 @@ export interface InspectorServer {
 }
 
 /**
- * Start the Mobilewright Inspector HTTP server.
+ * Start the Mywright Inspector HTTP server.
  * Pass the ios and android launcher objects from mywright so the inspector
  * can list and connect to devices without a circular dependency.
  */

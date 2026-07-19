@@ -1,7 +1,7 @@
 {
   "name": "@mywright/skills",
   "version": "0.0.1",
-  "description": "Skill schema and runtime for Mobilewright page skills",
+  "description": "Skill schema and runtime for Mywright page skills",
   "homepage": "https://mywright.dev",
   "license": "Apache-2.0",
   "engines": {

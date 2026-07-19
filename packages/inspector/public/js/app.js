@@ -1,4 +1,4 @@
-// Mobilewright Inspector frontend. No framework, no build step.
+// Mywright Inspector frontend. No framework, no build step.
 
 // ---- Pure locator utilities ----
 

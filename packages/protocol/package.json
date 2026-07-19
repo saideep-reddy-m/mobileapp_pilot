@@ -1,7 +1,7 @@
 {
   "name": "@mywright/protocol",
   "version": "0.0.1",
-  "description": "Protocol interfaces for Mobilewright drivers",
+  "description": "Protocol interfaces for Mywright drivers",
   "homepage": "https://mywright.dev",
   "license": "Apache-2.0",
   "engines": {

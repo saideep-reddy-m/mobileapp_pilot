@@ -1,8 +1,8 @@
 /**
  * Custom HTML reporter that wraps Playwright's built-in HTML reporter
- * and post-processes the output to rebrand it as Mobilewright.
+ * and post-processes the output with Mywright branding.
  *
- * - Replaces "Playwright Test Report" with "Mobilewright"
+ * - Replaces "Playwright Test Report" with "Mywright"
  * - Adds mywright favicon
  * - Adds header link to the GitHub repo
  * - Adds click-to-fullscreen for screenshot thumbnails
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const GITHUB_REPO_URL = 'https://github.com/mobile-next/mywright';
+const GITHUB_REPO_URL = 'https://github.com/AADHIIII/mobileapp_pilot';
 
 function getFaviconDataUrl(): string {
   const iconPath = resolve(__dirname, '..', 'assets', 'mywright-icon.png');
@@ -24,7 +24,7 @@ function getFaviconDataUrl(): string {
 }
 
 /**
- * Post-processes a Playwright HTML report to apply Mobilewright branding.
+ * Post-processes a Playwright HTML report to apply Mywright branding.
  */
 export function brandReport(reportPath: string): void {
   const indexPath = resolve(reportPath, 'index.html');
@@ -32,23 +32,30 @@ export function brandReport(reportPath: string): void {
 
   const faviconDataUrl = getFaviconDataUrl();
 
+  // Migrate reports that were already post-processed with the inherited brand.
+  html = html
+    .replaceAll('Mobilewright Test Report', 'Mywright Test Report')
+    .replaceAll('img.alt = \'Mobilewright\'', 'img.alt = \'Mywright\'')
+    .replaceAll('span.textContent = \'Mobilewright\'', 'span.textContent = \'Mywright\'')
+    .replaceAll('https://github.com/mobile-next/mywright', GITHUB_REPO_URL);
+
   // 1. Replace title
   html = html.replace(
     '<title>Playwright Test Report</title>',
-    '<title>Mobilewright Test Report</title>',
+    '<title>Mywright Test Report</title>',
   );
 
   // 2. Replace the JS-side document.title fallback
   html = html.replace(
     /document\.title="Playwright Test Report"/g,
-    'document.title="Mobilewright Test Report"',
+    'document.title="Mywright Test Report"',
   );
 
   // 3. Add favicon link and custom styles/scripts in <head>
   const headInjection = `
     <link rel="icon" type="image/png" href="${faviconDataUrl}">
     <style>
-      /* Mobilewright branding header */
+      /* Mywright branding header */
       .mywright-brand {
         display: flex;
         align-items: center;
@@ -124,11 +131,11 @@ export function brandReport(reportPath: string): void {
 
         var img = document.createElement('img');
         img.src = FAVICON_URL;
-        img.alt = 'Mobilewright';
+        img.alt = 'Mywright';
         link.appendChild(img);
 
         var span = document.createElement('span');
-        span.textContent = 'Mobilewright';
+        span.textContent = 'Mywright';
         link.appendChild(span);
 
         superHeader.prepend(link);

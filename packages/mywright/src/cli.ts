@@ -107,7 +107,7 @@ program
 
     telemetry('mw_test-ended', { Status: status });
 
-    // Post-process HTML report with Mobilewright branding.
+    // Post-process HTML report with Mywright branding.
     // Apply whenever the report dir exists — covers both --reporter html
     // and reporter configured in the config file.
     if (existsSync(resolve(process.cwd(), HTML_REPORT_DIR))) {
@@ -313,7 +313,7 @@ program
 // ── skills ─────────────────────────────────────────────────────────────
 const skills = program
   .command('skills')
-  .description('build and inspect Mobilewright skill files');
+  .description('build and inspect Mywright skill files');
 
 skills
   .command('build')
@@ -366,7 +366,7 @@ skills
 // ── inspect ────────────────────────────────────────────────────────────
 program
   .command('inspect')
-  .description('open the Mobilewright Inspector in your browser')
+  .description('open the Mywright Inspector in your browser')
   .option('-p, --port <port>', 'port to listen on', '4621')
   .action(async (opts: { port: string }) => {
     const { start } = await import('@mywright/inspector');
@@ -380,7 +380,7 @@ program
     }
 
     const inspector = await start({ ios, android, port });
-    console.log(`Mobilewright Inspector running at ${inspector.url}`);
+    console.log(`Mywright Inspector running at ${inspector.url}`);
     try { await open(inspector.url); } catch { /* no browser available; URL already printed */ }
 
     async function shutdown(): Promise<void> {

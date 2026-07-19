@@ -1,7 +1,7 @@
 {
   "name": "@mywright/driver-mobilecli",
   "version": "0.0.1",
-  "description": "mobilecli driver for Mobilewright",
+  "description": "mobilecli driver for Mywright",
   "homepage": "https://mywright.dev",
   "license": "Apache-2.0",
   "engines": {

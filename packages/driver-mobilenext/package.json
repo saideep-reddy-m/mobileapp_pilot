@@ -1,7 +1,7 @@
 {
   "name": "@mywright/driver-mobilenext",
   "version": "0.0.1",
-  "description": "MobileNext driver for Mobilewright",
+  "description": "MobileNext driver for Mywright",
   "homepage": "https://mywright.dev",
   "license": "Apache-2.0",
   "engines": {
