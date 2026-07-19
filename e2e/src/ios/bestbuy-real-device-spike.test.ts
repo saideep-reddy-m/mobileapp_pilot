@@ -25,9 +25,15 @@ test('verifies mobilecli can inspect the real Best Buy app', async ({ device, sc
 
   await device.terminateApp(BESTBUY_BUNDLE_ID).catch(() => {});
   await device.launchApp(BESTBUY_BUNDLE_ID, { noWaitAfter: true });
+  await sleep(8_000);
+
+  const screenshot = await screen.screenshot();
+  await testInfo.attach('bestbuy-real-device-screenshot', {
+    body: screenshot,
+    contentType: 'image/png',
+  });
 
   const tree = await waitForVisibleTree(async () => screen.viewTree(), 20_000);
-  const screenshot = await screen.screenshot();
   const nodes = flattenTree(tree);
   const webViews = nodes.filter((node) => /webview/i.test(node.type));
   const labels = nodes
@@ -48,11 +54,6 @@ test('verifies mobilecli can inspect the real Best Buy app', async ({ device, sc
     }, null, 2),
     contentType: 'application/json',
   });
-  await testInfo.attach('bestbuy-real-device-screenshot', {
-    body: screenshot,
-    contentType: 'image/png',
-  });
-
   expect(nodes.length).toBeGreaterThan(5);
 });
 
