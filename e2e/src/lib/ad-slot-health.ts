@@ -1,6 +1,6 @@
 import type { Bounds } from '@mywright/protocol';
 import type { ImageHealth } from '@mywright/core';
-import { area, bestObservation, overlapFraction } from './sweep-geometry.js';
+import { area, bestObservation, overlapFraction, touchesViewportEdge } from './sweep-geometry.js';
 import type { AdSlotTemplate, SlotHealthStatus, TrackedAdSlot } from './ad-slot.js';
 
 export const SLOT_HEALTH_THRESHOLDS = {
@@ -51,12 +51,14 @@ export function evaluateAdSlotHealth(
     reasons.push(`slot materially overlaps ${overlappingPeer}`);
   }
 
-  if (isClipped(bestBounds, best?.visibleFraction ?? 0, options.viewport)) {
-    statuses.push('clipped');
-    reasons.push('slot bounds extend outside the viewport');
-  }
-
-  if (hasIncorrectAspectRatio(bestBounds, template.expectedSize)) {
+  // A fragment's dimensions describe the viewport cut, not the creative, so it
+  // must be reported as partially visible and never size-checked — measuring it
+  // is what produced false `incorrect-size` verdicts on healthy ads.
+  const fragment = isFragment(bestBounds, best?.visibleFraction ?? 0, options.viewport);
+  if (fragment) {
+    statuses.push('partially-visible');
+    reasons.push('best sighting was cut by a viewport edge, so its size is not measurable');
+  } else if (hasIncorrectAspectRatio(bestBounds, template.expectedSize)) {
     statuses.push('incorrect-size');
     reasons.push('slot aspect ratio differs materially from the design template');
   }
@@ -93,16 +95,29 @@ function findOverlappingPeer(
   return undefined;
 }
 
-function isClipped(
+/**
+ * Detect a sighting that the viewport cut off.
+ *
+ * The obvious test — bounds sticking out of the viewport, or visibleFraction
+ * below 1 — is dead code on Android: the driver reports bounds ALREADY clipped
+ * to the scroll container, so every record in the committed corpus sits inside
+ * the viewport and scores visibleFraction 1, including obvious remnants. What
+ * actually identifies a fragment is the element being flush against a viewport
+ * edge. Both tests are kept: the geometric one still matters on platforms that
+ * report unclipped layout bounds.
+ */
+function isFragment(
   bounds: Bounds,
   visibleFraction: number,
   viewport: { width: number; height: number },
 ): boolean {
+  if (area(bounds) <= 0) return false;
   return visibleFraction < SLOT_HEALTH_THRESHOLDS.minFullyVisibleFraction ||
     bounds.x < 0 ||
     bounds.y < 0 ||
     bounds.x + bounds.width > viewport.width ||
-    bounds.y + bounds.height > viewport.height;
+    bounds.y + bounds.height > viewport.height ||
+    touchesViewportEdge(bounds, viewport);
 }
 
 function hasIncorrectAspectRatio(

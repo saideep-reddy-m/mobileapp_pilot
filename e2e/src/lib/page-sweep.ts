@@ -98,6 +98,7 @@ const DEFAULT_LOADING_ATTEMPTS = 3;
 const DEFAULT_TREE_RETRY_DELAY_MS = 250;
 const NO_SCROLL_PROGRESS_LIMIT = 2;
 const SCROLL_PROGRESS_TOLERANCE_PX = 2;
+const MAX_PLACEMENT_SWEEP_GAP = 2;
 const CONTENT_TOP_FRACTION = 0.25;
 const CONTENT_BOTTOM_FRACTION = 0.88;
 
@@ -197,6 +198,7 @@ export async function sweepPage(options: SweepOptions, testInfo: Pick<TestInfo, 
     previousAnchorPositions = anchorPositions;
 
     const rawRecords = captureAdPlacementsFromTree(tree, {
+      viewport: size,
       screen: options.pageName,
       query: options.query ?? '',
       placementName: `${slug(options.pageName)}_sweep_${sweepIndex}`,
@@ -389,6 +391,23 @@ function toSlotObservations(
   return observations;
 }
 
+/**
+ * Pick which catalog entry a record belongs to.
+ *
+ * Best Buy reuses ONE generic container (`...AdBanner...`) for the marquee,
+ * panel and leaderboard formats, so a shared-identifier sighting can only be
+ * told apart by shape. Aspect ratio does that job and is density-invariant
+ * (width/height cancels the unknown scale), so it works on Android where we
+ * have no real density — a full marquee is ~6.4:1, a leaderboard ~2.8:1, a
+ * panel ~1.1:1, regardless of pixels-vs-points.
+ *
+ * The phantom slots came NOT from ratio matching but from applying it to
+ * FRAGMENTS: a scroll-clipped banner is a thin strip whose ratio reads as a
+ * different format every sweep. So the guard is: a record marked `unclassified`
+ * (fragment, or a run with no usable density) is not ratio-matched — it returns
+ * undefined and toSlotObservations skips it, leaving an adjacent full sighting
+ * to represent the slot. Full sightings are ratio-matched as before.
+ */
 function matchingTemplate(
   record: AdPlacementRecord,
   candidates: readonly AdSlotTemplate[],
@@ -398,6 +417,10 @@ function matchingTemplate(
       other.logicalName === candidate.logicalName && other.template === candidate.template) === index);
   const exact = uniqueCandidates.find((candidate) => candidate.template === record.ad_format);
   if (exact) return exact;
+
+  // Fragment or no-density record: shape is untrustworthy, so decline rather
+  // than mint a slot from a distorted ratio.
+  if (record.ad_format === 'unclassified') return undefined;
 
   const ratio = record.bounds.width / Math.max(1, record.bounds.height);
   return uniqueCandidates
@@ -517,9 +540,14 @@ function mergeSweptPlacements(
 
   for (const candidate of candidates) {
     const observation = placementObservation(candidate, sweepIndex, size);
+    // Same gap tolerance as slot tracking: a placement that misses one dump
+    // and reappears is the same physical placement, not a new one. Requiring
+    // strictly consecutive sweeps inflated placementCount and creativeCount
+    // every time a creative flickered out of the tree.
     const matchIndex = placements.findIndex((existing, index) =>
       !matchedPlacementIndexes.has(index) &&
-      existing.lastSweepIndex === sweepIndex - 1 &&
+      sweepIndex - existing.lastSweepIndex >= 1 &&
+      sweepIndex - existing.lastSweepIndex <= MAX_PLACEMENT_SWEEP_GAP &&
       isSamePlacement(existing, candidate));
 
     if (matchIndex === -1) {
@@ -575,6 +603,17 @@ function isSamePlacement(existing: SweptPlacementModule, candidate: AdPlacementM
   const creativeOverlap = candidate.creatives.some((creative) => existingCreativeText.has(normalize(creative.text)));
   const strongStructuralOverlap = existing.structuralIdentifiers.some((identifier) =>
     isStrongStructuralIdentifier(identifier) && candidate.structuralIdentifiers.includes(identifier));
+  // NOTE (known gap, 14.1 follow-up): text-less webview banners can still
+  // double-count across sweeps, because their creative_text is a join of the
+  // surrounding y-band and shifts as the page scrolls. Matching them on a
+  // shared container identifier was tried and rejected — Best Buy reuses ONE
+  // generic AdBanner container for every display ad, so identifier-matching
+  // merged two genuinely different creatives (Instacart and Appreciation Event)
+  // that happened to occupy the same scroll position, which the synthetic
+  // topology fixture caught. Under-counting distinct ads is worse than
+  // over-counting one. The real fix belongs upstream in creative extraction:
+  // give a text-less banner a stable key from its identifier plus its position
+  // in the page, instead of the volatile band join.
   return creativeOverlap || strongStructuralOverlap;
 }
 
@@ -611,14 +650,28 @@ function mergeCreatives(existing: AdCreative[], candidates: AdCreative[]): AdCre
   return merged;
 }
 
+/**
+ * Formats conflict only when both sides actually measured one.
+ *
+ * `unknown` (measured, matched no template) and `unclassified` (deliberately
+ * not measured — a viewport fragment, or a run without a known density) both
+ * carry no size information, so they must not block a merge. Treating
+ * `unclassified` as a distinct format would split a placement from its own
+ * fully-visible sighting on the very next sweep.
+ */
 function formatsCompatible(left: AdPlacementModule['format'], right: AdPlacementModule['format']): boolean {
-  return left === right || left === 'unknown' || right === 'unknown';
+  return left === right || !isMeasuredFormat(left) || !isMeasuredFormat(right);
+}
+
+function isMeasuredFormat(format: AdPlacementModule['format']): boolean {
+  return format !== 'unknown' && format !== 'unclassified';
 }
 
 function nonAdAnchors(identifiers: string[]): string[] {
   return identifiers.filter((identifier) =>
     !/(ad[-_]?banner|ad[-_]?placement|ad[-_]?slot|sponsor|advert|promot)/i.test(identifier));
 }
+
 
 function isStrongStructuralIdentifier(identifier: string): boolean {
   return /sponsor/i.test(identifier) && /(?:container|layout)/i.test(identifier);

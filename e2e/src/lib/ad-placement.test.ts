@@ -129,10 +129,12 @@ test('classifies IAB-style mobile display formats from ad dimensions', () => {
     }),
   ];
 
+  // scale 1 means these bounds are already in design points.
   const placements = captureAdPlacementsFromTree(tree, {
     screen: 'Home',
     query: '',
     placementName: 'home_sweep_formats',
+    viewport: { width: 400, height: 1000, scale: 1 },
   });
 
   expect(placements.map((placement) => placement.ad_format)).toEqual([
@@ -140,6 +142,56 @@ test('classifies IAB-style mobile display formats from ad dimensions', () => {
     'leaderboard_320x100',
     'panel_300x250',
   ]);
+});
+
+test('classifies the same creatives from raw device pixels at any density', () => {
+  // The 1.75x emulator reports the 320x50 marquee as 560x88. Before density
+  // normalisation this classified as `unknown` and fell through to an
+  // aspect-ratio guess, which is what minted phantom slots.
+  const tree: ViewNode[] = [
+    node({
+      type: 'android.view.View',
+      identifier: 'Generic-Custom-AdBanner-Component-TestID',
+      text: 'Klarna on Apple Pay',
+      bounds: { x: 80, y: 336, width: 560, height: 88 },
+    }),
+  ];
+
+  const placements = captureAdPlacementsFromTree(tree, {
+    screen: 'Home',
+    query: '',
+    placementName: 'home_sweep_density',
+    viewport: { width: 720, height: 1280, scale: 1.75 },
+  });
+
+  expect(placements[0]?.ad_format).toBe('marquee_320x50');
+});
+
+test('refuses to size-classify viewport fragments and unknown density', () => {
+  const fragment = node({
+    type: 'android.view.View',
+    identifier: 'Generic-Custom-AdBanner-Component-TestID',
+    text: 'Klarna on Apple Pay',
+    // Flush against the viewport top: a scroll remnant of the banner above.
+    bounds: { x: 80, y: 0, width: 560, height: 52 },
+  });
+
+  const cut = captureAdPlacementsFromTree([fragment], {
+    screen: 'Home',
+    query: '',
+    placementName: 'home_sweep_fragment',
+    viewport: { width: 720, height: 1280, scale: 1.75 },
+  });
+  expect(cut[0]?.ad_format).toBe('unclassified');
+
+  // No viewport at all: pixels cannot be compared to design points, so the
+  // honest answer is that the format was not measured.
+  const noDensity = captureAdPlacementsFromTree([fragment], {
+    screen: 'Home',
+    query: '',
+    placementName: 'home_sweep_no_density',
+  });
+  expect(noDensity[0]?.ad_format).toBe('unclassified');
 });
 
 test('preserves source identifiers, ancestry, and detection evidence', () => {

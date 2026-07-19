@@ -1,10 +1,29 @@
 # 14 — Trustworthy Measurement
 
-> **Build status (2026-07-16):** ❌ Spec only — nothing implemented except the
-> interim fixes noted in ch. 13 §13.9 (evidence-gating assertions, tree-outage
-> tolerance, shared loading heuristic, all landed 2026-07-16). Next actionable
-> step: §14.7 step 1 (slot-identity redesign). This chapter IS the current
-> build queue.
+> **Build status (2026-07-18):** §14.1 PARTIALLY LANDED. Verified wins committed:
+> one shared `sweep-geometry.ts` (killed 4 divergent `bestObservation` copies +
+> the geometry duplication that made identity untestable); slot identity keyed on
+> structural identifier + position instead of template; ≥2-sweep gap tolerance in
+> tracker AND placement merge; same-sweep nested/duplicate dedup; density-aware,
+> fragment-aware classification with the honest `unclassified` format; dead
+> `clipped` health status replaced by real edge-touch `partially-visible`
+> detection. All 69 lib tests + 559 unit tests green, live emulator run green.
+> A real regression I introduced (a too-loose banner-identity fallback that
+> MERGED two different creatives) was caught by the synthetic corpus fixture and
+> reverted — the fixture earning its keep exactly as ch. 14.2 intends.
+>
+> NOT fully solved: live home slot count went 8→7 observed (target 5), and all
+> five expected slots now render cleanly (panels no longer mis-flagged
+> `incorrect-size`), but 2-3 phantom slots remain. TWO verified root causes block
+> full elimination: (a) **Android reports no real display density** (`scale: 1`
+> placeholder — verified against the driver; iOS reports true 3x), so absolute
+> size classification is unavailable and the pipeline leans on density-invariant
+> aspect ratio; (b) **Best Buy reuses ONE generic `AdBanner` container for
+> marquee/panel/leaderboard**, distinguishable only by shape, so a fragment that
+> slips past edge-detection with a distorted ratio still mints a phantom.
+> Finishing this needs §14.2 calibration FIRST — the human-counted target is what
+> lets phantom-elimination tuning (edge tolerance, position-band logical naming)
+> be verified instead of eyeballed against one run. Next: §14.7 step 2.
 
 
 **Status: BUILD SPEC — sequenced and ready.** The 2026-07-16 review of the slot

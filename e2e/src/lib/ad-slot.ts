@@ -5,7 +5,7 @@ export type SlotHealthStatus =
   | 'rendered'
   | 'missing'
   | 'blank'
-  | 'clipped'
+  | 'partially-visible'
   | 'overlapped'
   | 'loading'
   | 'incorrect-size'

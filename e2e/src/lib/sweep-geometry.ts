@@ -87,11 +87,20 @@ export function touchesViewportEdge(
 }
 
 /**
- * Density scale is usable when the driver reported a real value. mobilecli
- * defaults screenSize to scale 1 when a device omits it, and raw bounds are in
- * device pixels — so without a trustworthy scale we cannot compare runtime
- * bounds to design sizes at all, and callers should decline to classify rather
- * than compare pixels against points.
+ * Whether we have a usable scale for converting bounds to design points.
+ *
+ * Verified 2026-07-18 against both platforms: iOS reports points plus a true
+ * scale (430x932 @3x on an iPhone 16 Plus), while Android reports raw device
+ * pixels with `scale: 1`. A scale of 1 is therefore treated as "bounds are
+ * already in the units we compare against" — which is correct for iOS points
+ * and for synthetic fixtures, but on Android it means size classification is
+ * comparing device pixels against a points-based template and will simply not
+ * match (reporting `unknown`, never a guess).
+ *
+ * KNOWN LIMITATION: absolute size classification is unavailable on Android
+ * until the driver exposes real display density. This is why the slot pipeline
+ * must not derive slot IDENTITY from size — identity comes from the structural
+ * identifier and position (see ad-slot-tracker), and template is a property.
  */
 export function isDensityKnown(size: Pick<ScreenSize, 'scale'>): boolean {
   return Number.isFinite(size.scale) && size.scale > 0;

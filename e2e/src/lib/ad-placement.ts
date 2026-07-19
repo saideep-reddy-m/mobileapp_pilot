@@ -1,4 +1,5 @@
-import type { Bounds, ViewNode } from '@mywright/protocol';
+import type { Bounds, ScreenSize, ViewNode } from '@mywright/protocol';
+import { isDensityKnown, slug, toPoints, touchesViewportEdge } from './sweep-geometry.js';
 
 const AD_LABEL = /\b(ad|advert|advertisement|sponsored|promoted)\b/i;
 
@@ -10,6 +11,7 @@ const AD_IDENTIFIER = /(ad[-_]?banner|ad[-_]?placement|ad[-_]?slot|sponsor|adver
 
 export type AdPlacementType = 'display_ad' | 'sponsored_recommendation' | 'promoted_content';
 export type AdFormat =
+  | 'unclassified'
   | 'marquee_320x50'
   | 'leaderboard_320x100'
   | 'panel_300x250'
@@ -37,6 +39,12 @@ export interface PlacementContext {
   screen: string;
   query: string;
   placementName: string;
+  /**
+   * Device screen size INCLUDING scale. Without it we cannot convert runtime
+   * pixels to the design points ad formats are specified in, so `ad_format`
+   * reports `unclassified` rather than guessing (see adFormat).
+   */
+  viewport?: ScreenSize;
 }
 
 export interface AdPlacementRecord {
@@ -74,7 +82,7 @@ export function captureAdPlacementsFromTree(
         bounds: node.bounds,
         creative_text: creativeText,
         placement_type: placementType(node, creativeText),
-        ad_format: adFormat(node),
+        ad_format: adFormat(node, context.viewport),
         sponsored_disclosure_present: hasSponsoredDisclosure(node, creativeText),
         placement_group_id: placementGroupId(context, creativeText),
         clickable: isClickable(node),
@@ -152,12 +160,37 @@ function placementType(node: ViewNode, creativeText: string): AdPlacementType {
   return 'promoted_content';
 }
 
-function adFormat(node: ViewNode): AdFormat {
-  const { width, height } = node.bounds;
+/**
+ * Classify a node against the standard display-ad design sizes.
+ *
+ * Two things make this honest rather than a guess. First, design sizes are in
+ * points but the tree reports device pixels, so the bounds are normalised via
+ * the screen scale — the same marquee measures 560x88 on the 1.75x emulator and
+ * 870x136 on the 2.625x Pixel, and both normalise to ~320x50. Comparing raw
+ * pixels is why every display ad used to fall through to `unknown`.
+ *
+ * Second, a node flush against a viewport edge is a scroll fragment: its
+ * dimensions describe where the viewport cut it, not the creative. Measuring it
+ * would mint a phantom format (the corpus shows one banner reading as panel,
+ * marquee and leaderboard across three consecutive sweeps). Fragments and
+ * unknown-density runs both report `unclassified`, which downstream treats as
+ * "size not measurable here" instead of a size claim.
+ */
+function adFormat(node: ViewNode, viewport?: ScreenSize): AdFormat {
+  const sponsoredModule = isSponsoredRecommendation(node, accessibleText(node));
+
+  if (!viewport || !isDensityKnown(viewport)) {
+    return sponsoredModule ? 'sponsored_product_module' : 'unclassified';
+  }
+  if (touchesViewportEdge(node.bounds, viewport)) {
+    return sponsoredModule ? 'sponsored_product_module' : 'unclassified';
+  }
+
+  const { width, height } = toPoints(node.bounds, viewport);
   if (isApproxSize(width, height, 320, 50)) return 'marquee_320x50';
   if (isApproxSize(width, height, 320, 100)) return 'leaderboard_320x100';
   if (isApproxSize(width, height, 300, 250)) return 'panel_300x250';
-  if (isSponsoredRecommendation(node, accessibleText(node))) return 'sponsored_product_module';
+  if (sponsoredModule) return 'sponsored_product_module';
 
   return 'unknown';
 }
@@ -182,9 +215,6 @@ function placementGroupId(context: PlacementContext, creativeText: string): stri
   return `${context.screen.toLowerCase()}:${context.placementName}:${slug(creativeText)}`;
 }
 
-function slug(input: string): string {
-  return input.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
 
 function creativeTextNear(nodes: ViewNode[], labelNode: ViewNode): string {
   const minY = labelNode.bounds.y - 80;

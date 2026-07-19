@@ -72,15 +72,29 @@ test('marks a solid slot crop as blank', () => {
   expect(result.reasons).toContain('slot crop has insufficient pixel variation');
 });
 
-test('uses the most visible observation and flags viewport clipping', () => {
-  const clipped = observation({ bounds: { x: 20, y: 700, width: 300, height: 250 }, visibleFraction: 0.4 });
-  const result = evaluateAdSlotHealth(slot({ observations: [clipped] }), template, {
+test('uses the most visible observation and flags a viewport-cut sighting', () => {
+  const cut = observation({ bounds: { x: 20, y: 700, width: 300, height: 250 }, visibleFraction: 0.4 });
+  const result = evaluateAdSlotHealth(slot({ observations: [cut] }), template, {
     viewport,
     pixelHealth: { blank: false, maxChannelStdDev: 42, alphaCoverage: 1 },
   });
 
-  expect(result.status).toBe('clipped');
-  expect(result.reasons).toContain('slot bounds extend outside the viewport');
+  expect(result.status).toBe('partially-visible');
+  expect(result.reasons).toContain('best sighting was cut by a viewport edge, so its size is not measurable');
+});
+
+test('a fragment flush against the viewport edge is not size-judged', () => {
+  // Android reports bounds already clipped to the scroll container: a banner cut
+  // by the top edge reads as a short box at y=0 with visibleFraction 1. Judged
+  // on size it would look like the wrong design template; it is really a
+  // fragment of a healthy ad.
+  const fragment = observation({ bounds: { x: 20, y: 0, width: 300, height: 40 }, visibleFraction: 1 });
+  const result = evaluateAdSlotHealth(slot({ observations: [fragment] }), template, {
+    viewport,
+    pixelHealth: { blank: false, maxChannelStdDev: 42, alphaCoverage: 1 },
+  });
+
+  expect(result.status).toBe('partially-visible');
 });
 
 test('flags material overlap with another slot in the same sweep', () => {
