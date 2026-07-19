@@ -23,6 +23,7 @@ and an autonomous loop that strengthens skills with every run.
 | 12 | [Run reports with evidence](12-run-reports.md) | Playwright-style HTML report + placement dashboard after every run |
 | 13 | [Full-page sweep](13-full-page-sweep.md) | **Build spec:** scroll every page to its true end (footer ads included) and capture placements per viewport |
 | 14 | [Trustworthy measurement](14-trustworthy-measurement.md) | **Build spec:** calibration against human-counted truth, honest uncertainty, self-checking invariants — what makes the ad reports defensible |
+| 15 | [Operating instructions](15-operating-instructions.md) | Standing orders for any model/session working on this project — intent, verification, self-attack, the final gate. Read on your first task. |
 
 ## Build status blocks
 
